@@ -14,6 +14,7 @@ from app.middleware.cors_coletor import CorsDoColetorMiddleware
 from app.middleware.cors_sites import CorsDosSitesMiddleware
 from app.middleware.limite_taxa import LimiteTaxaMiddleware
 from app.routers.ab import router as ab_router
+from app.routers.ads import router as ads_router
 from app.routers.ab_publico import router as ab_publico_router
 from app.routers.agendamento import router as agendamento_router
 from app.routers.api_contato import router as api_contato_router
@@ -214,6 +215,7 @@ app.include_router(ia_router)
 app.include_router(imagens_router)
 app.include_router(videos_router)
 app.include_router(painel_router)
+app.include_router(ads_router)
 app.include_router(paginas_router)
 app.include_router(captura_router)
 app.include_router(agendamento_router)
