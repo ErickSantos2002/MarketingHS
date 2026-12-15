@@ -112,6 +112,7 @@ SELECT coalesce(c.campaign_id, pc.campaign_id)       AS campaign_id,
   FULL JOIN por_campanha pc ON pc.campaign_id = c.campaign_id
   LEFT JOIN ads_campanhas a ON a.campaign_id = coalesce(c.campaign_id, pc.campaign_id)
  WHERE coalesce(c.micros, 0) > 0 OR coalesce(c.cliques, 0) > 0
+   OR coalesce(c.conversoes_google, 0) > 0
     OR coalesce(pc.leads, 0) > 0
 """
 
@@ -156,9 +157,9 @@ def _linha(campaign_id: str | None, nome: str, gasto: float, cliques: int,
 def _somar(linhas: list[dict], campaign_id: str | None, nome: str) -> dict:
     return _linha(
         campaign_id, nome,
-        sum(l["gasto"] for l in linhas),
+        round(sum(l["gasto"] for l in linhas), 2),
         sum(l["cliques"] for l in linhas),
-        sum(l["conversoes_google"] for l in linhas),
+        round(sum(l["conversoes_google"] for l in linhas), 2),
         sum(l["leads"] for l in linhas),
         sum(l["reunioes"] for l in linhas),
         sum(l["vendas"] for l in linhas))

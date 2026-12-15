@@ -19,8 +19,8 @@ import { usePodeEditar } from '@/hooks/useAuth';
 import { ErroApi } from '@/lib/api';
 import { formatarDia, periodoDosUltimos } from '@/lib/numeros';
 import {
-  type LinhaAds, type ResultadoImportacaoAds,
-  buscarDesperdicio, buscarResumo, formatarReais, importarAgora, mensagemEstado,
+  type LinhaAds,
+  avisarImportacao, buscarDesperdicio, buscarResumo, formatarReais, importarAgora, mensagemEstado,
 } from '@/lib/googleAds';
 
 const PERIODOS = [7, 30, 90, 365] as const;
@@ -30,17 +30,6 @@ const num = (n: number | undefined | null) => (n ?? 0).toLocaleString('pt-BR');
 function mensagem(e: unknown): string {
   if (e instanceof Error && e.message) return e.message;
   return 'erro desconhecido';
-}
-
-/** A importação responde 200 mesmo quando falha: o status diz o que houve. */
-export function avisarImportacao(r: ResultadoImportacaoAds) {
-  if (r.status === 'ok') {
-    toast.success('Importação concluída', { description: `${num(r.linhas)} linhas importadas.` });
-  } else if (r.status === 'desligado') {
-    toast.warning('Google Ads não configurado', { description: 'Nada foi importado.' });
-  } else {
-    toast.error('A importação falhou', { description: r.erro ?? `Status: ${r.status}` });
-  }
 }
 
 function Numero({ rotulo, valor, detalhe }: { rotulo: string; valor: string; detalhe?: string }) {
@@ -291,6 +280,11 @@ export default function GoogleAds() {
 
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold">Termos de busca com gasto e zero conversão</h3>
+                {dias > 90 && (
+                  <p className="text-xs text-muted-foreground">
+                    Termos de busca: o Google só foi lido nos últimos 90 dias.
+                  </p>
+                )}
                 <div className="border border-border/40 rounded-lg overflow-x-auto">
                   <Table>
                     <TableHeader>

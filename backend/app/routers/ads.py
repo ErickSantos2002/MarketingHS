@@ -121,4 +121,6 @@ async def testar(usuario: Usuario = Depends(admin_atual)):
             "SELECT campaign.id FROM campaign")
     except cliente_ads.ErroAds as e:
         return {"ok": False, "erro": str(e), "campanhas": 0}
+    except Exception as e:  # noqa: BLE001 — 200 malformado etc. vira resposta, não 500
+        return {"ok": False, "erro": importacao._mensagem_erro(e), "campanhas": 0}
     return {"ok": True, "erro": None, "campanhas": len(linhas)}

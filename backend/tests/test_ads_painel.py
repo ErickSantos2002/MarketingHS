@@ -249,3 +249,60 @@ async def test_casamento_por_nome_quando_nao_numerico(conexao):
     assert l["custo_por_lead"] == pytest.approx(30.0)
     assert r["sem_campanha"]["leads"] == 1
     assert r["total"]["leads"] == 2
+
+
+async def test_lead_com_duas_conversoes_pagas_conta_uma_vez_na_primeira(conexao):
+    outra = "99887766554"
+    await _campanha(conexao, NUMERICA, "Pesquisa EPI")
+    await _campanha(conexao, outra, "Display")
+    await _custo(conexao, NUMERICA, 9, 10.0)
+    await _custo(conexao, outra, 9, 10.0)
+    lead = await _lead_pago(conexao, utm_campaign=NUMERICA, quando=_quando(9))
+    await conexao.execute(
+        "INSERT INTO lead_conversions (lead_id, tipo, converted_at, canal, utm_source, "
+        "utm_campaign) VALUES ($1::uuid, 'lead', $2, 'pago', 'google', $3)",
+        lead, _quando(11), outra)
+
+    r = await _como_admin(conexao, painel.resumo, DE, ATE)
+    assert _linha(r, NUMERICA)["leads"] == 1
+    assert _linha(r, outra)["leads"] == 0
+    assert r["total"]["leads"] == 1
+
+
+async def test_dois_meeting_scheduled_contam_uma_reuniao(conexao):
+    await _campanha(conexao, NUMERICA, "Pesquisa EPI")
+    await _custo(conexao, NUMERICA, 10, 100.0)
+    lead = await _lead_pago(conexao, utm_campaign=NUMERICA, quando=_quando(10))
+    await _evento(conexao, lead, "meeting_scheduled", _quando(11))
+    await _evento(conexao, lead, "meeting_scheduled", _quando(12))
+
+    r = await _como_admin(conexao, painel.resumo, DE, ATE)
+    assert _linha(r, NUMERICA)["reunioes"] == 1
+    assert r["total"]["reunioes"] == 1
+
+
+async def test_borda_do_periodo_em_brasilia(conexao):
+    await _campanha(conexao, NUMERICA, "Pesquisa EPI")
+    await _custo(conexao, NUMERICA, 10, 100.0)
+    dentro = await _lead_pago(conexao, utm_campaign=NUMERICA,
+                              quando=datetime(2030, 12, 14, 23, 30, tzinfo=BRT))
+    fora = await _lead_pago(conexao, utm_campaign=NUMERICA,
+                            quando=datetime(2030, 12, 15, 0, 10, tzinfo=BRT))
+    assert dentro != fora
+    r = await _como_admin(conexao, painel.resumo, DE, ATE)
+    assert _linha(r, NUMERICA)["leads"] == 1
+
+
+async def test_total_arredondado_e_campanha_so_com_conversao(conexao):
+    outra = "99887766554"
+    await _campanha(conexao, NUMERICA, "Pesquisa EPI")
+    await _campanha(conexao, outra, "Display")
+    for i in range(3):  # 0.1 + 0.2 + ... acumula erro de float
+        await _custo(conexao, NUMERICA, 8 + i, 411.52)
+    # sem gasto nem clique, só conversão do Google: precisa aparecer
+    await _custo(conexao, outra, 9, 0, conversoes=2.0)
+
+    r = await _como_admin(conexao, painel.resumo, DE, ATE)
+    assert r["total"]["gasto"] == 1234.56
+    assert _linha(r, outra)["conversoes_google"] == pytest.approx(2.0)
+    assert r["total"]["conversoes_google"] == pytest.approx(2.0)

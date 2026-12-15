@@ -6,6 +6,8 @@ são limpas antes e depois. Nunca chama o Google: cliente falso.
 
 from datetime import date, datetime, timedelta, timezone
 
+import asyncio
+
 import asyncpg
 import pytest
 import pytest_asyncio
@@ -194,6 +196,40 @@ async def test_laco_ads_sem_tabela_avisa_e_nao_morre(monkeypatch):
     finally:
         worker._parar.clear()
     assert "tabela ads_* (040)" in worker._ausentes
+
+
+async def test_laco_ads_excecao_em_importar_marca_tentativa(monkeypatch):
+    """Exceção que escapa de `importar()` não vira consulta ao Google a cada passada."""
+    from app import worker
+    monkeypatch.setattr(worker, "_ausentes", set())
+    chamadas = []
+
+    async def sem_ok():
+        return None
+
+    async def explode(**kw):
+        chamadas.append(1)
+        if len(chamadas) >= 2:
+            worker._parar.set()
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(importacao, "ultima_ok_fim", sem_ok)
+    monkeypatch.setattr(importacao, "importar", explode)
+    monkeypatch.setattr(worker, "ADS_INTERVALO", 0.01)
+    worker._parar.clear()
+    try:
+        # sem a marca, a segunda passada chamaria importar de novo (chamadas == 2)
+        await asyncio.wait_for(_duas_passadas(worker, chamadas), timeout=5)
+    finally:
+        worker._parar.clear()
+    assert len(chamadas) == 1
+
+
+async def _duas_passadas(worker, chamadas):
+    tarefa = asyncio.create_task(worker._laco_ads())
+    await asyncio.sleep(0.2)  # várias passadas de 10 ms
+    worker._parar.set()
+    await tarefa
 
 
 async def test_reimportacao_apaga_o_que_o_google_nao_devolve(banco):

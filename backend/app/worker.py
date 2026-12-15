@@ -611,12 +611,15 @@ async def _laco_ads() -> None:
             ultima_ok = await importacao.ultima_ok_fim()
             _registrar_presenca(tabela, True)
             if importacao.deve_importar(agora, ultima_ok, ultima_tentativa):
+                # Marca ANTES: exceção que escape de importar() não pode
+                # virar consulta ao Google a cada passada.
+                ultima_tentativa = agora
                 r = await importacao.importar()
                 _registrar_presenca(
                     "GOOGLE_ADS_* (Google Ads)", r["status"] != "desligado",
                     "O painel de custo do Google Ads espera as quatro chaves.")
-                if r["status"] in ("falhou", "ocupado"):
-                    ultima_tentativa = agora
+                if r["status"] in ("ok", "desligado"):
+                    ultima_tentativa = None
                 if r["status"] != "desligado":
                     logger.info("[ads] importação: %s", r)
         except asyncpg.exceptions.UndefinedTableError:

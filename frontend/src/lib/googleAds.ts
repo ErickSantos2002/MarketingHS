@@ -1,5 +1,6 @@
 // Google Ads (só leitura): chamadas à API. Tipos e funções puras em
 // `googleAdsPuro.ts` (testáveis em node).
+import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import type {
   DesperdicioAds, EstadoAds, ResultadoImportacaoAds, ResultadoTesteAds, ResumoAds,
@@ -28,3 +29,16 @@ export const buscarEstado = () => api.get<EstadoAds>('/ads/estado');
 export const importarAgora = () => api.post<ResultadoImportacaoAds>('/ads/importar');
 
 export const testarConexao = () => api.post<ResultadoTesteAds>('/ads/testar');
+
+/** A importação responde 200 mesmo quando falha: o status diz o que houve. */
+export function avisarImportacao(r: ResultadoImportacaoAds) {
+  if (r.status === 'ok') {
+    toast.success('Importação concluída', {
+      description: `${(r.linhas ?? 0).toLocaleString('pt-BR')} linhas importadas.`,
+    });
+  } else if (r.status === 'desligado') {
+    toast.warning('Google Ads não configurado', { description: 'Nada foi importado.' });
+  } else {
+    toast.error('A importação falhou', { description: r.erro ?? `Status: ${r.status}` });
+  }
+}

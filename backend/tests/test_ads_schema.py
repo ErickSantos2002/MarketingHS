@@ -28,7 +28,8 @@ async def test_tabelas_ads_existem(conexao):
         "WHERE table_schema = 'public' AND table_name = ANY($1::text[])",
         list(PKS))}
     if achadas != set(PKS):
-        pytest.skip("migration 040 não aplicada neste banco")
+        pytest.fail("migration 040 não aplicada neste banco (faltam: "
+                    f"{sorted(set(PKS) - achadas)}); aplique-a antes de rodar a suíte")
     for tabela, pk in PKS.items():
         cols = [r["attname"] for r in await conexao.fetch(
             """SELECT a.attname FROM pg_index i
@@ -41,6 +42,13 @@ async def test_tabelas_ads_existem(conexao):
             "SELECT relrowsecurity FROM pg_class WHERE oid = $1::regclass",
             f"public.{tabela}")
         assert rls, f"{tabela} sem RLS"
+    assert await conexao.fetchval(
+        "SELECT has_table_privilege('authenticated', 'public.ads_custo_diario', 'SELECT')")
+    politicas = await conexao.fetch(
+        "SELECT tablename, cmd FROM pg_policies WHERE schemaname = 'public' "
+        "AND policyname = 'ads_leitura'")
+    assert {p["tablename"] for p in politicas} == set(PKS)
+    assert all(p["cmd"] == "SELECT" for p in politicas)
 
 
 def test_settings_declara_as_chaves_google_ads():

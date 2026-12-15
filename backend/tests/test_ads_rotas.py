@@ -199,6 +199,17 @@ async def test_importar_ok_e_testar(cliente, banco, token_admin, monkeypatch, de
     assert (await cliente.post("/ads/testar", headers=h)).json() == {
         "ok": False, "erro": "credencial recusada", "campanhas": 0}
 
+    class Malformado(Falso):
+        async def consultar(self, gaql):
+            raise KeyError("access_token")
+
+    monkeypatch.setattr(cliente_ads, "ClienteAds", Malformado)
+    r = await cliente.post("/ads/testar", headers=h)
+    assert r.status_code == 200
+    corpo = r.json()
+    assert corpo["ok"] is False and corpo["campanhas"] == 0
+    assert "KeyError" in corpo["erro"]
+
 
 @pytest.mark.asyncio
 async def test_nenhuma_rota_devolve_segredo(cliente, banco, configurado, token_admin,

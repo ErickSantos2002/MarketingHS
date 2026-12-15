@@ -6,8 +6,9 @@ import { AlertTriangle, Loader2, PlugZap, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { ErroApi } from '@/lib/api';
 import { usePodeEditar } from '@/hooks/useAuth';
-import { buscarEstado, importarAgora, mensagemEstado, testarConexao } from '@/lib/googleAds';
-import { avisarImportacao } from '@/pages/admin/GoogleAds';
+import {
+  avisarImportacao, buscarEstado, importarAgora, mensagemEstado, testarConexao,
+} from '@/lib/googleAds';
 
 // Google Ads (só leitura). Sem campo de segredo: as credenciais entram por
 // script do Erick, direto em `integration_secrets`. O card só mostra o estado
