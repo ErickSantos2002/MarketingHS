@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from app.crm import growthhs
 from app.database import sessao
+from app.origem.como_chegou import como_chegou
 from app.dependencies import Usuario, admin_atual, admin_ou_leitura
 
 router = APIRouter(prefix="/contatos", tags=["contatos-leitura"])
@@ -362,6 +363,22 @@ async def consentimentos(lead_id: UUID, usuario: Usuario = Depends(admin_ou_leit
                  FROM lead_consents WHERE lead_id = $1::uuid
                 ORDER BY criado_em DESC, id""", str(lead_id))
     return [dict(l) for l in linhas]
+
+
+@router.get("/{lead_id}/como-chegou")
+async def rota_como_chegou(lead_id: UUID, usuario: Usuario = Depends(admin_ou_leitura)):
+    """De onde o contato veio e o caminho até converter (frente como-chegou).
+
+    ⚠️ `visitas` é só de admin no RLS; o leitor passa porque a `sessao()`
+    dele é READ ONLY (migration 034). Para o leitor, contato excluído não
+    aparece em `leads` (035) e vira 404, como contato inexistente.
+    """
+    async with sessao(role="authenticated", user_id=usuario.id) as conn:
+        existe = await conn.fetchval(
+            "SELECT 1 FROM leads WHERE id = $1::uuid", str(lead_id))
+        if existe is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Contato não encontrado.")
+        return await como_chegou(conn, str(lead_id))
 
 
 @router.get("/{lead_id}/eventos")

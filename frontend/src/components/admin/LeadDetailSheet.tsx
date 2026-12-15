@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import {
   User, Building2, Briefcase, DollarSign, Users, MessageSquare,
-  Globe, Link, Calendar, Copy, Check, Mail, Phone,
+  Globe, Calendar, Copy, Check, Mail, Phone,
   Target, Flame, TrendingUp, Clock, ArrowDownCircle, Tag, RefreshCw,
   StickyNote, History, Send, Loader2, ListPlus, ShieldCheck,
 } from 'lucide-react';
@@ -25,6 +25,7 @@ import { pontuacaoDoBanco, rotuloDaEtiqueta } from './dashboard/pontuacao';
 import { conversoesDoContato, listarConsentimentos, camposExtrasDoContato, type Consentimento } from '@/lib/leitura';
 import { DniaIdChip, GrowthHSLink, StatusTagsSection, NotesSection } from './contacts/DetailSections';
 import { EventsTimeline } from './contacts/EventsTimeline';
+import { ComoChegou } from './contacts/ComoChegou';
 import { EcosystemPills } from './contacts/EcosystemPills';
 import { QualifiedBanner } from './contacts/QualifiedBanner';
 import { calculateLeadScore, fetchScoringConfig, type ScoreBreakdown, type ScoringConfig } from '@/lib/leadScoring';
@@ -357,6 +358,11 @@ export function LeadDetailSheet({ lead, open, onOpenChange, allTags = [], onData
               </div>
             </Section>
 
+            {/* Como chegou: origem da conversão mais recente, caminho e tempo */}
+            <Section icon={Globe} title="Como chegou">
+              <ComoChegou leadId={lead.id} />
+            </Section>
+
             {/* Qualification */}
             <Section icon={Target} title="Qualificação">
               <div className="grid grid-cols-3 gap-3">
@@ -472,19 +478,6 @@ export function LeadDetailSheet({ lead, open, onOpenChange, allTags = [], onData
               />
             </Section>
 
-            {/* Current Source / UTMs */}
-            <Section icon={Globe} title="Origem Atual">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <InfoCard icon={Tag} label="Tipo" value={lead.tipo} />
-                <InfoCard icon={Globe} label="Source" value={lead.source} />
-                <InfoCard icon={Link} label="UTM Source" value={lead.utm_source} />
-                <InfoCard icon={Link} label="UTM Medium" value={lead.utm_medium} />
-                <InfoCard icon={Link} label="UTM Campaign" value={lead.utm_campaign} />
-                <InfoCard icon={Link} label="UTM Term" value={lead.utm_term} />
-                <InfoCard icon={Link} label="UTM Content" value={lead.utm_content} />
-              </div>
-            </Section>
-
             {/* Consentimento (LGPD) -- um registro por conversão */}
             <Section icon={ShieldCheck} title="Consentimento">
               <Consentimentos leadId={lead.id} formatDate={formatDate} />
@@ -495,6 +488,7 @@ export function LeadDetailSheet({ lead, open, onOpenChange, allTags = [], onData
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <InfoCard icon={Calendar} label="Criado em" value={formatDate(lead.created_at)} />
                 {lead.etiqueta && <InfoCard icon={Tag} label="Etiqueta" value={lead.etiqueta} />}
+                {lead.source && <InfoCard icon={Globe} label="Source" value={lead.source} />}
               </div>
             </Section>
           </div>

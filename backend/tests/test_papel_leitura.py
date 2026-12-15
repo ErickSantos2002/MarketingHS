@@ -73,6 +73,7 @@ ROTAS_DE_LEITURA = {
     ("GET", "/contatos"), ("GET", "/contatos/busca"),
     ("GET", "/contatos/conversoes-utm"), ("GET", "/contatos/duplicatas"),
     ("GET", "/contatos/{lead_id}"), ("GET", "/contatos/{lead_id}/consentimentos"),
+    ("GET", "/contatos/{lead_id}/como-chegou"),
     ("GET", "/contatos/{lead_id}/conversoes"),
     ("GET", "/contatos/{lead_id}/conversoes-lista"),
     ("GET", "/contatos/{lead_id}/eventos"),
