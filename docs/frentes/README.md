@@ -13,6 +13,8 @@ arquivo diz **quem faz o quê agora**. Só a coordenadora edita este arquivo.
 
 ## As frentes
 
+**Estado em 15/12 (4):** `como-chegou` ✅ mergeada (`dc5dd7b`) e no ar. Nenhuma frente aberta.
+
 **Estado em 15/12 (3):** aberta `como-chegou` (n 37 · Vite 8117 · backend 8137 · Postgres local 5457) — spec `docs/superpowers/specs/2026-12-15-como-chegou-design.md`, plano `docs/superpowers/plans/2026-12-15-como-chegou.md`. A ficha do contato mostra como a pessoa chegou. Dona de: `backend/app/origem/**` (novo), `backend/app/routers/leitura_contatos.py` (só a rota nova), `backend/tests/test_papel_leitura.py` (só a linha do inventário), testes novos `backend/tests/test_como_chegou*.py` e `frontend/scripts/como-chegou.test.mjs`, `frontend/src/components/admin/contacts/ComoChegou.tsx` (novo) e seu arquivo puro, `frontend/src/lib/leitura.ts` (só a função e o tipo novos), `frontend/src/components/admin/LeadDetailSheet.tsx` (só a seção trocada), e `docs/frentes/como-chegou.md`. Sem migration.
 
 **Estado em 15/12 (2):** `google-ads` ✅ mergeada (`5f7baf0`; portão local 1577 passed, 10 skipped, tsc 0, node 137). Nenhuma frente aberta.

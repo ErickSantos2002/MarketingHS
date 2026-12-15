@@ -1,5 +1,10 @@
 # Continuar aqui
 
+> ## ▶️ 15/12 (tarde) — "Como chegou" na ficha do contato
+>
+> - Pedido do Nicholson: ver fácil como o lead chegou. Frente `como-chegou` ✅ mergeada (`dc5dd7b`; portão local **1606 passed, 10 skipped**, `tsc` 0, node 144, build ok). Seção "Como chegou" no lugar de "Origem Atual": frase da origem (anúncio com nome da campanha do Google Ads + palavra, busca, outro site, rede, e-mail, direto), entrada → formulário, caminho até 30 páginas, tempo até converter, aviso "sem trilha" (LP da agência), conversões anteriores e detalhes técnicos recolhidos; gclid só sim/não. `source` foi para "Metadados". Rota `GET /contatos/{id}/como-chegou` (leitura vê). Sem migration.
+> - ✅ Deploy de api e sistema (15/12, com permissão do Erick); rota nova no ar (401 sem login). Perguntas abertas no `docs/frentes/como-chegou.md` (UTM crua pode mostrar `{gclid}` se alguém puser na UTM; data das conversões sem ano).
+
 > ## ▶️ 15/12 — Google Ads (só leitura) pronto para produção
 >
 > - Nicholson deu acesso **Padrão** à conta do Ads (395-346-9770) à conta Google do TI. Decisão do Erick: **só leitura**, para ver custo e desperdício no MarketingHS — nada de criar/subir conversão. Spec `docs/superpowers/specs/2026-12-15-google-ads-design.md`, plano `docs/superpowers/plans/2026-12-15-google-ads.md`.
