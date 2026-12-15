@@ -1,5 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { estiloDeCorDeDado, COR_DE_DADO_PADRAO } from '@/lib/corDeDado';
+import { rotuloDoStatus } from './statusRotulo';
 
 // Legacy fallback constants — kept for non-reactive references (e.g. plain strings in filters)
 export const STATUS_OPTIONS = [
@@ -34,17 +35,19 @@ export function corDoStatus(status: string | null | undefined): string {
   return STATUS_COLORS[status || 'Lead'] ?? COR_DE_DADO_PADRAO;
 }
 
-export function StatusBadge({ status }: { status: string | null }) {
+export function StatusBadge({ status, motivo }: { status: string | null; motivo?: string | null }) {
   const s = status || 'Lead';
   const color = corDoStatus(s);
+  const rotulo = rotuloDoStatus(s, motivo);
 
   return (
     <Badge
       variant="outline"
       className="text-xs font-medium whitespace-nowrap text-conteudo-heading"
       style={estiloDeCorDeDado(color)}
+      title={rotulo !== s ? rotulo : undefined}
     >
-      {s}
+      {rotulo}
     </Badge>
   );
 }

@@ -13,7 +13,7 @@ const LEAD_COLUMNS = [
   'desafios', 'source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
   'utm_content', 'etiqueta', 'origem_campanha', 'presenca', 'interesse_ecossistema',
   'interesse_mtia', 'interesse_formacao', 'data_interesse', 'last_conversion_date',
-  'indicacao', 'dnia_id', 'status', 'lead_score', 'deleted_at',
+  'indicacao', 'dnia_id', 'status', 'lead_score', 'deleted_at', 'motivo_perda',
 ].join(', ');
 
 
@@ -50,6 +50,8 @@ export interface Lead {
   updated_at: string;
   /** Exclusão lógica: preenchido = contato na lixeira. A leitura sempre traz. */
   deleted_at: string | null;
+  /** Por que o negócio foi perdido (GrowthHS); só vale com status 'Negócio perdido'. */
+  motivo_perda?: string | null;
 }
 
 export type DeletedView = 'active' | 'deleted' | 'all';
