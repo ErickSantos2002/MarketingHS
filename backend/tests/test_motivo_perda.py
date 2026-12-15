@@ -174,3 +174,206 @@ async def test_deal_lost_sem_card_ou_ambiente_nao_enfileira(conexao, meta):
     lead = await _lead(conexao, "semcard-041@exemplo.invalid", status="Lead")
     await _deal_lost(conexao, lead, **meta)
     assert await _pendencias(conexao, lead) == []
+
+
+# ── Task 2: o laço que busca o motivo ────────────────────────────────────────
+
+from datetime import datetime, timedelta, timezone  # noqa: E402
+
+import contextlib  # noqa: E402
+
+import httpx  # noqa: E402
+
+from app.crm import growthhs  # noqa: E402
+from app.crm.growthhs import Config  # noqa: E402
+from growthhs_falso import GrowthHSFalso, LISTA_DE_ENTRADA  # noqa: E402
+
+CFG = Config(base_url="https://growthhs.exemplo.invalid", client_id="hsg_mp",
+             client_secret="segredo-mp", list_id=LISTA_DE_ENTRADA,
+             boards_conferidos=(6,), app_url="https://app.exemplo.invalid",
+             ambiente="producao")
+
+
+@pytest.fixture
+def mesma_conexao(conexao, monkeypatch):
+    """`sessao()` do módulo vira a conexão da fixture (transação revertida).
+    ⚠️ Sem trava: `rodar` nunca abre uma `sessao` dentro de outra."""
+    @contextlib.asynccontextmanager
+    async def falsa(role="anon", user_id=None, **_):
+        yield conexao
+
+    monkeypatch.setattr(motivo_perda, "sessao", falsa)
+    growthhs.limpar_tokens()
+    yield conexao
+    growthhs.limpar_tokens()
+
+
+async def _pendente(conexao, falso, *, loss_reason, email, ambiente="producao",
+                    ha_min=1, tentativas=0):
+    """Lead perdido + card no falso + pendência vencida há `ha_min` min."""
+    lead = await _lead(conexao, email)
+    pessoa = falso.pessoa(email=email)
+    card = falso.card(pessoa)
+    falso.cards[card]["loss_reason"] = loss_reason
+    await conexao.execute(
+        """INSERT INTO motivos_perda_pendentes (lead_id, card_id, ambiente, buscar_em, tentativas)
+           VALUES ($1::uuid, $2, $3, now() - make_interval(mins => $4), $5)""",
+        lead, card, ambiente, ha_min, tentativas)
+    return lead, card
+
+
+async def _rodar(falso, **kw):
+    return await motivo_perda.rodar(cfg=CFG, transporte=falso.transporte(), **kw)
+
+
+async def test_grava_motivo_e_evento(mesma_conexao):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, card = await _pendente(c, falso, loss_reason="Lead fora do ICP",
+                                 email="grava-041@exemplo.invalid")
+    r = await _rodar(falso)
+    assert r["gravados"] == 1
+    assert await c.fetchval("SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead) \
+        == "Lead fora do ICP"
+    ev = await c.fetch(
+        "SELECT * FROM contact_events WHERE lead_id = $1::uuid AND event_type = 'crm_loss_reason'",
+        lead)
+    assert len(ev) == 1
+    assert ev[0]["source_app"] == "growthhs"
+    assert ev[0]["title"] == "Motivo da perda: Lead fora do ICP"
+    assert await _pendencias(c, lead) == []
+    assert any(p.method == "GET" and p.url.path.endswith(f"/cards/{card}")
+               for p in falso.pedidos)
+
+
+async def test_motivo_vazio_reagenda(mesma_conexao):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, _ = await _pendente(c, falso, loss_reason="  ", email="vazio-041@exemplo.invalid")
+    agora = datetime.now(timezone.utc)
+    r = await _rodar(falso, agora=agora)
+    assert r["adiadas"] == 1
+    assert await c.fetchval("SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead) is None
+    linha = (await _pendencias(c, lead))[0]
+    assert linha["tentativas"] == 1
+    assert linha["ultimo_erro"]
+    assert abs((linha["buscar_em"] - agora).total_seconds() - 2 * 60) < 1  # 1º recuo
+    assert await c.fetchval(
+        "SELECT count(*) FROM contact_events WHERE lead_id = $1::uuid "
+        "AND event_type = 'crm_loss_reason'", lead) == 0
+
+
+@pytest.mark.parametrize("tentativas_antes,minutos", [(0, 2), (1, 5), (2, 15), (3, 60), (4, 180)])
+async def test_recuo(mesma_conexao, tentativas_antes, minutos):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, _ = await _pendente(c, falso, loss_reason=None, tentativas=tentativas_antes,
+                              email=f"recuo{tentativas_antes}-041@exemplo.invalid")
+    agora = datetime.now(timezone.utc)
+    await _rodar(falso, agora=agora)
+    linha = (await _pendencias(c, lead))[0]
+    assert linha["tentativas"] == tentativas_antes + 1
+    assert abs((linha["buscar_em"] - agora).total_seconds() - minutos * 60) < 1
+
+
+async def test_esgota_apos_6(mesma_conexao):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, _ = await _pendente(c, falso, loss_reason="", tentativas=5,
+                              email="esgota-041@exemplo.invalid")
+    r = await _rodar(falso)
+    assert r["esgotadas"] == 1
+    assert await _pendencias(c, lead) == []
+    assert await c.fetchval("SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead) is None
+
+
+async def test_404_ou_erro_reagenda_com_erro(mesma_conexao):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead404, _ = await _pendente(c, falso, loss_reason="x", email="e404-041@exemplo.invalid")
+    await c.execute("UPDATE motivos_perda_pendentes SET card_id = 999999 WHERE lead_id = $1::uuid",
+                    lead404)
+    lead500, card500 = await _pendente(c, falso, loss_reason="x", email="e500-041@exemplo.invalid")
+    lead_ok, _ = await _pendente(c, falso, loss_reason="Sem interesse ou sem timing",
+                                 email="eok-041@exemplo.invalid")
+    falso.forcar[("GET", f"/api/v1/cards/{card500}")] = [httpx.Response(503, json={})]
+    r = await _rodar(falso)
+    # Um erro não derruba a passada: o terceiro lead é gravado.
+    assert r["adiadas"] == 2 and r["gravados"] == 1
+    for lead in (lead404, lead500):
+        linha = (await _pendencias(c, lead))[0]
+        assert linha["tentativas"] == 1 and linha["ultimo_erro"]
+    assert await c.fetchval("SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead_ok) \
+        == "Sem interesse ou sem timing"
+
+
+async def test_defeito_inesperado_nao_derruba_a_passada(mesma_conexao, monkeypatch):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead_a, card_a = await _pendente(c, falso, loss_reason="A", email="def-a-041@exemplo.invalid")
+    lead_b, _ = await _pendente(c, falso, loss_reason="B", email="def-b-041@exemplo.invalid")
+    falso.forcar[("GET", f"/api/v1/cards/{card_a}")] = [ValueError("quebrou")]
+    r = await _rodar(falso)
+    assert r["gravados"] >= 1
+    assert await c.fetchval("SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead_b) == "B"
+
+
+async def test_ambiente_inativo_descarta(mesma_conexao):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, _ = await _pendente(c, falso, loss_reason="Não deve ler",
+                              ambiente="homologacao", email="amb-041@exemplo.invalid")
+    r = await _rodar(falso)
+    assert r["descartadas"] == 1
+    assert await _pendencias(c, lead) == []
+    assert await c.fetchval("SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead) is None
+    assert not [p for p in falso.pedidos if "/cards/" in p.url.path]
+
+
+async def test_ainda_nao_venceu_nao_le(mesma_conexao):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, _ = await _pendente(c, falso, loss_reason="Cedo", ha_min=-5,
+                              email="cedo-041@exemplo.invalid")
+    r = await _rodar(falso)
+    assert r["gravados"] == 0
+    assert not falso.pedidos
+    assert len(await _pendencias(c, lead)) == 1
+
+
+async def test_sem_config_nao_reivindica(mesma_conexao):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, _ = await _pendente(c, falso, loss_reason="x", email="semcfg-041@exemplo.invalid")
+    vazio = Config(base_url=None, client_id=None, client_secret=None, list_id=None,
+                   boards_conferidos=(), app_url=None)
+    assert await motivo_perda.rodar(cfg=vazio, transporte=falso.transporte()) == {"desligado": True}
+    assert (await _pendencias(c, lead))[0]["tentativas"] == 0
+
+
+async def test_motivo_longo_cortado(mesma_conexao):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, _ = await _pendente(c, falso, loss_reason="a" * 150 + "\n" + "b" * 150,
+                              email="longo-041@exemplo.invalid")
+    await _rodar(falso)
+    texto = await c.fetchval("SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead)
+    assert len(texto) == 200 and "\n" not in texto
+    assert texto.startswith("a" * 150 + " b")
+
+
+def test_card_id_acima_de_bigint_invalido():
+    assert motivo_perda.card_id_valido(2**63 - 1) == 2**63 - 1
+    assert motivo_perda.card_id_valido(2**63) is None
+    assert motivo_perda.card_id_valido(str(2**63)) is None
+    assert motivo_perda.card_id_valido("9" * 40) is None

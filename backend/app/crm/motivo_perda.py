@@ -6,8 +6,25 @@ uma pendência (`motivos_perda_pendentes`, migration 041) e o worker lê o card
 ~2 min depois. Este módulo é a parte síncrona: enfileirar e limpar o texto.
 """
 
+import logging
+from datetime import datetime, timedelta, timezone
+
+from app.crm import growthhs
+from app.database import sessao
+
+logger = logging.getLogger(__name__)
+
 MAX_MOTIVO = 200
 ATRASO_INICIAL_MIN = 2
+# Depois da tentativa n (1..5) que não achou o motivo, espera RECUO_MIN[n-1]
+# minutos; a 6ª que falha desiste (o primeiro atraso, de 2 min, é o do
+# `enfileirar`). Motivo vazio no card conta como tentativa.
+RECUO_MIN = (2, 5, 15, 60, 180)
+MAX_TENTATIVAS = 6
+LOTE = 20
+# Prazo da reivindicação: se o processo morrer no meio, a pendência volta.
+PRAZO_RESERVA = timedelta(minutes=10)
+MAX_BIGINT = 2**63 - 1
 
 
 def limpar_motivo(texto: str | None) -> str | None:
@@ -40,9 +57,110 @@ def card_id_valido(valor) -> int | None:
     if isinstance(valor, bool):
         return None
     if isinstance(valor, int):
-        return valor if valor > 0 else None
+        return valor if 0 < valor <= MAX_BIGINT else None
     # ⚠️ `isascii()`: `"²".isdigit()` é True e `int("²")` levanta.
     if isinstance(valor, str) and valor.strip().isascii() and valor.strip().isdigit():
         n = int(valor.strip())
-        return n if n > 0 else None
+        return n if 0 < n <= MAX_BIGINT else None
     return None
+
+
+async def _reivindicar(agora: datetime, limite: int) -> list[dict]:
+    """Pendências vencidas, travadas com `SKIP LOCKED`. Já conta a tentativa e
+    empurra `buscar_em` (a reserva): a chamada HTTP roda SEM transação aberta,
+    e processo que morrer no meio deixa a pendência voltar sozinha."""
+    async with sessao(role="service_role") as conn:
+        linhas = await conn.fetch(
+            """UPDATE motivos_perda_pendentes p
+                  SET tentativas = p.tentativas + 1, buscar_em = $2
+                 FROM (SELECT lead_id FROM motivos_perda_pendentes
+                        WHERE buscar_em <= $1
+                        ORDER BY buscar_em
+                        LIMIT $3 FOR UPDATE SKIP LOCKED) v
+                WHERE p.lead_id = v.lead_id
+            RETURNING p.lead_id::text AS lead_id, p.card_id, p.ambiente, p.tentativas""",
+            agora, agora + PRAZO_RESERVA, limite)
+    return [dict(l) for l in linhas]
+
+
+async def _apagar(lead_id: str) -> None:
+    async with sessao(role="service_role") as conn:
+        await conn.execute(
+            "DELETE FROM motivos_perda_pendentes WHERE lead_id = $1::uuid", lead_id)
+
+
+async def _gravar(pend: dict, motivo: str) -> None:
+    async with sessao(role="service_role") as conn:
+        await conn.execute(
+            "UPDATE leads SET motivo_perda = $2 WHERE id = $1::uuid",
+            pend["lead_id"], motivo)
+        await conn.execute(
+            """INSERT INTO contact_events (dnia_id, lead_id, source_app, event_type,
+                                           title, metadata)
+               SELECT l.dnia_id, l.id, 'growthhs', 'crm_loss_reason', $2, $3::jsonb
+                 FROM leads l WHERE l.id = $1::uuid""",
+            pend["lead_id"], f"Motivo da perda: {motivo}",
+            {"card_id": pend["card_id"], "ambiente": pend["ambiente"],
+             "motivo": motivo})
+        await conn.execute(
+            "DELETE FROM motivos_perda_pendentes WHERE lead_id = $1::uuid",
+            pend["lead_id"])
+
+
+async def _adiar(pend: dict, agora: datetime, erro: str) -> str:
+    """Não achou (card sem motivo ainda, 404, rede, 5xx): reagenda pelo recuo
+    ou, na 6ª, desiste — o `motivo_perda` fica NULL."""
+    n = pend["tentativas"]
+    if n >= MAX_TENTATIVAS:
+        logger.warning("[motivo-perda] lead %s: desistiu após %s tentativas (%s)",
+                       pend["lead_id"], n, erro)
+        await _apagar(pend["lead_id"])
+        return "esgotadas"
+    async with sessao(role="service_role") as conn:
+        await conn.execute(
+            """UPDATE motivos_perda_pendentes SET buscar_em = $2, ultimo_erro = $3
+                WHERE lead_id = $1::uuid""",
+            pend["lead_id"], agora + timedelta(minutes=RECUO_MIN[n - 1]), erro[:400])
+    return "adiadas"
+
+
+async def _tratar(pend: dict, cliente, agora: datetime) -> str:
+    try:
+        card = await cliente.ler_card(pend["card_id"])
+    except (growthhs.ErroTransitorio, growthhs.ErroDefinitivo) as erro:
+        return await _adiar(pend, agora, f"{type(erro).__name__}: {erro}")
+    motivo = limpar_motivo(card.get("loss_reason"))
+    if motivo is None:
+        return await _adiar(pend, agora, "card sem motivo da perda ainda")
+    await _gravar(pend, motivo)
+    return "gravados"
+
+
+async def rodar(*, cliente_factory=None, agora: datetime | None = None,
+                limite: int = LOTE, cfg: growthhs.Config | None = None,
+                transporte=None) -> dict:
+    """Uma passada do worker. Sem config pronta do GrowthHS ativo, não
+    reivindica nada. `cliente_factory(cfg)` (testes) devolve um objeto com
+    `ler_card` e é context manager como o `growthhs.Cliente`; `cfg` e
+    `transporte` seguem o estilo de `rodar_entregas`. Só leitura no GrowthHS."""
+    cfg = cfg or await growthhs.ler_config()
+    if not cfg.configurado:
+        return {"desligado": True}
+    agora = agora or datetime.now(timezone.utc)
+    contagem = {"gravados": 0, "adiadas": 0, "esgotadas": 0, "descartadas": 0}
+    pendentes = await _reivindicar(agora, limite)
+    if not pendentes:
+        return contagem
+    cliente = cliente_factory(cfg) if cliente_factory else growthhs.Cliente(cfg, transporte=transporte)
+    async with cliente:
+        for pend in pendentes:
+            try:
+                if pend["ambiente"] != cfg.ambiente:
+                    # Card de outro GrowthHS: o id não vale neste.
+                    await _apagar(pend["lead_id"])
+                    contagem["descartadas"] += 1
+                    continue
+                contagem[await _tratar(pend, cliente, agora)] += 1
+            except Exception:  # noqa: BLE001 — um lead não derruba a passada
+                logger.exception("[motivo-perda] lead %s quebrou", pend["lead_id"])
+    return contagem
