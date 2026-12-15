@@ -1,5 +1,12 @@
 # Continuar aqui
 
+> ## ▶️ 15/12 (noite) — motivo da perda ao lado de "Negócio perdido"
+>
+> - Pedido do Nicholson. Frente `motivo-perda` ✅ mergeada (`18d5bfb`) + `7725039` (perdido à mão zera o motivo). Portão local **1639 passed, 10 skipped**, `tsc` 0, node 149, build ok.
+> - Como funciona: o webhook do GrowthHS não traz `loss_reason` (e grava depois de disparar), então o `deal_lost` põe o lead em `motivos_perda_pendentes` e o worker lê o card ~2 min depois (até 6 tentativas). Etiqueta "Negócio perdido · <motivo>" na lista e na ficha.
+> - ✅ 041 aplicada em produção (2×) e deploy de api, worker e sistema (com permissão do Erick). 39 dos 42 perdidos já mostram o motivo; 3 sem (2 sem card conhecido, 1 sem motivo no card).
+> - Em aberto (`docs/frentes/motivo-perda.md`): `publico.py:_evento_do_growthhs` não enfileira; segmentos não mostram o motivo; credencial do GrowthHS inválida esgota as tentativas em ~4,5 h.
+
 > ## ⏸️ 15/12 (fim do dia) — aguardando o Nicholson liberar os e-mails
 >
 > - Feito hoje: Google Ads só leitura no ar (página Google Ads + importação diária 06:00) e "Como chegou" na ficha. Nenhuma frente aberta.

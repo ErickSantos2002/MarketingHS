@@ -13,6 +13,8 @@ arquivo diz **quem faz o quê agora**. Só a coordenadora edita este arquivo.
 
 ## As frentes
 
+**Estado em 15/12 (6):** `motivo-perda` ✅ mergeada e no ar. Nenhuma frente aberta.
+
 **Estado em 15/12 (5):** aberta `motivo-perda` (n 38 · Vite 8118 · backend 8138 · Postgres local 5458) — plano/design `docs/superpowers/plans/2026-12-15-motivo-da-perda.md`. Dona de: `backend/migrations/041_*.sql`, `backend/app/crm/motivo_perda.py` (novo), `backend/app/crm/retorno.py` (só enfileirar no `deal_lost`), `backend/app/worker.py` (só o laço novo), `backend/app/routers/leitura_contatos.py` (só o campo `motivo_perda`), `frontend/src/components/admin/contacts/StatusBadge.tsx`, `ContactsTable.tsx` e `DetailSections.tsx` (só passar o motivo), `frontend/src/lib/leitura.ts` (só o campo), testes novos `backend/tests/test_motivo_perda*.py` e `frontend/scripts/status-motivo.test.mjs`, e `docs/frentes/motivo-perda.md`. Não aplica a 041 em produção; nunca fala com o GrowthHS real.
 
 **Estado em 15/12 (4):** `como-chegou` ✅ mergeada (`dc5dd7b`) e no ar. Nenhuma frente aberta.
