@@ -207,7 +207,9 @@ async def mudar_status(lead_id: str, dados: StatusIn,
 
         novo = await _resolver_status(conn, dados.status)
         await conn.execute(
-            "UPDATE leads SET status = $2 WHERE id = $1::uuid", lead_id, novo)
+            "UPDATE leads SET status = $2, "
+            # Perdido à mão não tem motivo do GrowthHS: não herda o da perda anterior.
+            "motivo_perda = CASE WHEN $2 = 'Negócio perdido' THEN NULL ELSE motivo_perda END WHERE id = $1::uuid", lead_id, novo)
         await _registrar_mudanca(conn, lead_id, anterior, novo)
 
         # ⚠️ O estágio da identidade NÃO é tocado. O original avançava para
@@ -253,7 +255,8 @@ async def status_em_lote(dados: StatusEmLoteIn, admin: Usuario = Depends(admin_a
                 dados.lead_ids, tipo, titulo, novo)
 
         resultado = await conn.execute(
-            "UPDATE leads SET status = $2 WHERE id = ANY($1::uuid[])",
+            "UPDATE leads SET status = $2, motivo_perda = CASE WHEN $2 = 'Negócio perdido' THEN NULL ELSE motivo_perda END "
+            "WHERE id = ANY($1::uuid[])",
             dados.lead_ids, novo)
     return {"atualizados": int(resultado.rsplit(" ", 1)[-1]), "status": novo}
 
