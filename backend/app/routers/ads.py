@@ -72,6 +72,7 @@ async def _estado(conn) -> dict:
                     "de": _iso(ultima["de"]), "ate": _iso(ultima["ate"])}
                    if ultima else None),
         "atrasado": atrasado,
+        "ultima_ok_fim": _iso(ok_fim),
     }
 
 

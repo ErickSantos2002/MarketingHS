@@ -106,7 +106,7 @@ async def test_estado_desligado(cliente, banco, desligado, token_admin):
     assert r.status_code == 200, r.text
     estado = r.json()["estado"]
     assert estado == {"configurado": False, "customer_id": None, "ultima": None,
-                      "atrasado": False}
+                      "atrasado": False, "ultima_ok_fim": None}
     # com histórico, o último registro aparece mesmo sem credencial
     await _semear_importacao()
     estado = (await cliente.get("/ads/estado", headers=_h(token_admin))).json()
@@ -130,6 +130,7 @@ async def test_estado_atrasado(cliente, banco, configurado, token_admin):
     await _semear_importacao("falhou", horas_atras=1)
     e = (await cliente.get("/ads/estado", headers=h)).json()
     assert e["atrasado"] is True and e["ultima"]["status"] == "falhou"
+    assert e["ultima_ok_fim"] is not None  # o fim da ok antiga, não o da falha
 
 
 @pytest.mark.asyncio

@@ -14,6 +14,7 @@ test("formatarReais: null vira traço, valor vira R$ com espaço normal", () => 
 });
 
 const base = { configurado: true, customer_id: "3953469770", atrasado: false,
+  ultima_ok_fim: "2026-12-15T15:30:00+00:00",
   ultima: { status: "ok", fim: "2026-12-15T15:30:00+00:00", erro: null, linhas: 3, de: "2026-12-01", ate: "2026-12-14" } };
 
 test("mensagemEstado: não configurado", () => {
@@ -30,12 +31,12 @@ test("mensagemEstado: atrasado mostra a última importação em Brasília", () =
   assert.equal(mensagemEstado({ ...base, atrasado: true }),
     "Dados de mais de 2 dias — última importação em 15/12 12:30");
   // virada de dia: 02:10 UTC de 16/12 = 23:10 de 15/12 em Brasília
-  assert.equal(mensagemEstado({ ...base, atrasado: true, ultima: { ...base.ultima, fim: "2026-12-16T02:10:00Z" } }),
+  assert.equal(mensagemEstado({ ...base, atrasado: true, ultima: { ...base.ultima, fim: "2026-12-16T02:10:00Z" }, ultima_ok_fim: "2026-12-16T02:10:00Z" }),
     "Dados de mais de 2 dias — última importação em 15/12 23:10");
 });
 
 test("mensagemEstado: atrasado sem nenhuma importação", () => {
-  assert.equal(mensagemEstado({ ...base, atrasado: true, ultima: null }),
+  assert.equal(mensagemEstado({ ...base, atrasado: true, ultima: null, ultima_ok_fim: null }),
     "Dados de mais de 2 dias — nenhuma importação concluída");
 });
 
@@ -49,4 +50,10 @@ test("mensagemEstado: prioridade não configurado > falhou > atrasado", () => {
   assert.equal(mensagemEstado({ ...base, atrasado: true, ultima: falhou }), "Última importação falhou: x");
   assert.equal(mensagemEstado({ ...base, configurado: false, atrasado: true, ultima: falhou }),
     "Google Ads não configurado");
+});
+
+test("mensagemEstado: última rodando (sem fim) mostra a hora da ok antiga", () => {
+  const rodando = { ...base.ultima, status: "rodando", fim: null };
+  assert.equal(mensagemEstado({ ...base, atrasado: true, ultima: rodando }),
+    "Dados de mais de 2 dias — última importação em 15/12 12:30");
 });

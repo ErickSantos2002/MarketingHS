@@ -34,6 +34,9 @@ export interface EstadoAds {
   customer_id: string | null; // só dígitos, sem hífen
   ultima: UltimaImportacaoAds | null;
   atrasado: boolean;
+  // fim (ISO) da última importação `ok`; null se nunca houve. A `ultima` pode
+  // ser uma `rodando` ou `falhou` mais recente.
+  ultima_ok_fim: string | null;
 }
 
 export interface ResumoAds {
@@ -106,8 +109,8 @@ export function mensagemEstado(e: EstadoAds): string | null {
     return `Última importação falhou: ${e.ultima.erro ?? 'erro desconhecido'}`;
   }
   if (e.atrasado) {
-    return e.ultima?.fim
-      ? `Dados de mais de 2 dias — última importação em ${dataHora(e.ultima.fim)}`
+    return e.ultima_ok_fim
+      ? `Dados de mais de 2 dias — última importação em ${dataHora(e.ultima_ok_fim)}`
       : 'Dados de mais de 2 dias — nenhuma importação concluída';
   }
   return null;
