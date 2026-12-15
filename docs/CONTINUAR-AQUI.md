@@ -1,5 +1,13 @@
 # Continuar aqui
 
+> ## ▶️ 15/12 — Google Ads (só leitura) pronto para produção
+>
+> - Nicholson deu acesso **Padrão** à conta do Ads (395-346-9770) à conta Google do TI. Decisão do Erick: **só leitura**, para ver custo e desperdício no MarketingHS — nada de criar/subir conversão. Spec `docs/superpowers/specs/2026-12-15-google-ads-design.md`, plano `docs/superpowers/plans/2026-12-15-google-ads.md`.
+> - Acesso: o Google aposentou o developer token (09/09/2026) — o acesso é do projeto Cloud `speedy-actor-517813-n8` (conta do TI), OAuth "MarketingHS leitura", app publicado. Credenciais em `~/marketinghs-google-ads.env` (600). Leitura real conferida: 08–14/12 = **R$ 1.040,69** em 2 campanhas, ids batem com o `utm_campaign` dos leads (15 + 12 conversões pagas). A MCC 896-362-5886 ficou sem uso.
+> - Frente `google-ads` ✅ mergeada (`5f7baf0`; portão local **1577 passed, 10 skipped**, `tsc` 0, node 137, build ok): migration **040** (4 tabelas `ads_*`), `app/ads/` (cliente só leitura v26, importação diária 06:00 idempotente, painel), rotas `/ads/*` (leitura vê; só admin importa), página **Google Ads** (custo por lead/reunião/venda por campanha, "onde o dinheiro vai sem retorno", aviso quando desligado/atrasado) e card em Configurações.
+> - **Falta (Erick):** `bash ~/marketinghs-google-ads-producao.sh` (aplica a 040 2× e grava as 4 chaves sem imprimir) → Deploy de **api, worker e sistema**. Conferir: Configurações → Google Ads → "Testar conexão" e "Importar agora" (a 1ª traz 365 dias, pode demorar); na página, 08–14/12 tem que dar R$ 1.040,69. ⚠️ Suíte em produção só depois da 040 (`test_tabelas_ads_existem` falha sem ela).
+> - Perguntas 82–84. Conta do TI ficou com "Skip password when possible" **desligado** (pode religar).
+
 > ## ▶️ 26/11 — captação da LP fechada; próximo: outro provedor de e-mail
 >
 > - ✅ **Funcionando (Erick, 26/11):** desde a virada (24/11 15:51) 4 conversões → 4 cards entregues no GrowthHS (sem dobro), avisos de lead `enviado`, UTM/gclid no card desde o deploy (13096). Só 13088 e 13089 sem UTM (anteriores ao deploy; correção opcional).

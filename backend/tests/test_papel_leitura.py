@@ -61,6 +61,8 @@ EXCECOES_DA_TRAVA = {("POST", "/contatos/enriquecimento"), ("POST", "/contatos/t
 # esteja aqui derruba o teste — abrir dado para fora é decisão, não acidente.
 ROTAS_DE_LEITURA = {
     ("GET", "/ab/config"), ("GET", "/ab/testes"), ("GET", "/ab/testes/{teste_id}"),
+    # Google Ads (15/12): painel só leitura, decisão 8 da spec do Google Ads.
+    ("GET", "/ads/estado"), ("GET", "/ads/resumo"), ("GET", "/ads/desperdicio"),
     ("GET", "/ab/testes/{teste_id}/eventos"),
     ("GET", "/automacoes"),
     ("GET", "/campanhas"), ("GET", "/campanhas/{campanha_id}"),

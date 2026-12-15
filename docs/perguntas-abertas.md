@@ -201,3 +201,16 @@ dia no `CONTINUAR-AQUI.md`.
     do lead. Destino padrão `vendas@healthsafetytech.com`, editável em
     Configurações. Se vendas preferir só contato novo, ou só certas origens,
     é uma condição no enfileirar.
+82. **Google Ads — reunião/venda pelo status atual** (frente google-ads,
+    15/12). O status do lead não tem data: um lead da base que já estava em
+    "Reunião agendada"/"Venda realizada" antes de converter pelo anúncio
+    conta para a campanha. **Assumido:** segue o plano (status atual ou
+    evento). Alternativa mais estrita: só eventos datados depois da conversão
+    paga. Decidir olhando os números reais na tela.
+83. **Google Ads — clique de iPhone sem gclid** (15/12). `captura/canal.py`
+    só marca `canal='pago'` por `gclid` ou meio pago; clique com só
+    `gbraid`/`wbraid` e sem UTM cai fora do painel. **Assumido:** hoje as
+    campanhas da agência mandam UTM (`google/cpc`), então o efeito é pequeno;
+    conserto é uma linha em `canal.py`, numa frente própria.
+84. **Google Ads — fuso da conta no card** (15/12). A spec pedia mostrar; o
+    plano não guardou. **Assumido:** não mostra; a conta é de Brasília.
