@@ -157,6 +157,16 @@ async def test_deal_lost_repetido_uma_pendencia(conexao):
     assert linhas[0]["card_id"] == 20 and linhas[0]["ambiente"] == "homologacao"
 
 
+async def test_nova_perda_apaga_o_motivo_antigo(conexao):
+    await _exigir_041(conexao)
+    lead = await _lead(conexao, "antigo-041@exemplo.invalid", status="Lead")
+    await conexao.execute(
+        "UPDATE leads SET motivo_perda = 'Motivo da perda anterior' WHERE id = $1::uuid", lead)
+    await _deal_lost(conexao, lead, card_id=31, ambiente="producao")
+    assert await conexao.fetchval(
+        "SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead) is None
+
+
 async def test_outros_eventos_nao_enfileiram(conexao):
     await _exigir_041(conexao)
     lead = await _lead(conexao, "outros-041@exemplo.invalid", status="Lead")
@@ -240,6 +250,44 @@ async def test_grava_motivo_e_evento(mesma_conexao):
     assert await _pendencias(c, lead) == []
     assert any(p.method == "GET" and p.url.path.endswith(f"/cards/{card}")
                for p in falso.pedidos)
+
+
+class _ClienteQueEnfileira:
+    """Envolve o falso: ao ler o card, um `deal_lost` novo do mesmo lead chega
+    (a corrida entre a reivindicação e a gravação)."""
+
+    def __init__(self, cliente, conexao, lead):
+        self.cliente, self.conexao, self.lead = cliente, conexao, lead
+
+    async def __aenter__(self):
+        await self.cliente.__aenter__()
+        return self
+
+    async def __aexit__(self, *a):
+        return await self.cliente.__aexit__(*a)
+
+    async def ler_card(self, card_id):
+        card = await self.cliente.ler_card(card_id)
+        await motivo_perda.enfileirar(self.conexao, self.lead, 999999, "producao")
+        return card
+
+
+@pytest.mark.parametrize("loss_reason", ["Motivo do card velho", "  "])
+async def test_corrida_com_deal_lost_novo_preserva_a_pendencia_nova(mesma_conexao, loss_reason):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, _ = await _pendente(c, falso, loss_reason=loss_reason,
+                              email=f"corrida-{len(loss_reason)}-041@exemplo.invalid")
+    fabrica = lambda cfg: _ClienteQueEnfileira(growthhs.Cliente(cfg, transporte=falso.transporte()), c, lead)
+    await motivo_perda.rodar(cfg=CFG, cliente_factory=fabrica)
+    assert await c.fetchval("SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead) is None
+    assert await c.fetchval(
+        "SELECT count(*) FROM contact_events WHERE lead_id = $1::uuid "
+        "AND event_type = 'crm_loss_reason'", lead) == 0
+    linhas = await _pendencias(c, lead)
+    assert len(linhas) == 1 and linhas[0]["card_id"] == 999999
+    assert linhas[0]["tentativas"] == 0
 
 
 async def test_motivo_vazio_reagenda(mesma_conexao):

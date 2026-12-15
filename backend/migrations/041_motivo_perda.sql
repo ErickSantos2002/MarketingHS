@@ -37,8 +37,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.motivos_perda_pendentes TO servic
 
 -- Semeadura: os leads que HOJE estão em "Negócio perdido" e têm card conhecido
 -- (a mesma fonte de `crm/volta.lead_do_card`: `crm_handoffs` entregue e
--- `ecosystem_identities`, sempre com o ambiente carimbado). Fica o card mais
--- recente de cada lead. `buscar_em = now()`: o worker recupera o motivo já.
+-- `ecosystem_identities`, sempre com o ambiente carimbado). Fica o card do
+-- ambiente ativo (se houver) e, entre esses, o mais recente de cada lead.
+-- `buscar_em = now()`: o worker recupera o motivo já.
 INSERT INTO public.motivos_perda_pendentes (lead_id, card_id, ambiente, buscar_em)
 SELECT DISTINCT ON (c.lead_id) c.lead_id, c.card_id, c.ambiente, now()
   FROM (
@@ -54,5 +55,8 @@ SELECT DISTINCT ON (c.lead_id) c.lead_id, c.card_id, c.ambiente, now()
        ) c
   JOIN public.leads l ON l.id = c.lead_id
  WHERE l.status = 'Negócio perdido' AND l.deleted_at IS NULL
- ORDER BY c.lead_id, c.quando DESC
+ ORDER BY c.lead_id,
+          (c.ambiente = (SELECT g.ambiente FROM public.growthhs_config g
+                          WHERE g.ativo LIMIT 1)) DESC NULLS LAST,
+          c.quando DESC
 ON CONFLICT (lead_id) DO NOTHING;

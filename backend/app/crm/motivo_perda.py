@@ -40,8 +40,11 @@ async def enfileirar(conn, lead_id: str, card_id: int, ambiente: str) -> None:
 
     Roda na transação de quem chama. Repetido (outro `deal_lost` do mesmo
     lead): fica UMA pendência, com o card e o horário novos e as tentativas
-    zeradas.
+    zeradas. Uma nova perda também apaga o motivo antigo do lead, para não
+    mostrar o da perda anterior enquanto o novo não chega.
     """
+    await conn.execute(
+        "UPDATE leads SET motivo_perda = NULL WHERE id = $1::uuid", str(lead_id))
     await conn.execute(
         """INSERT INTO motivos_perda_pendentes (lead_id, card_id, ambiente, buscar_em)
            VALUES ($1::uuid, $2, $3, now() + make_interval(mins => $4))
@@ -83,14 +86,30 @@ async def _reivindicar(agora: datetime, limite: int) -> list[dict]:
     return [dict(l) for l in linhas]
 
 
-async def _apagar(lead_id: str) -> None:
+# ⚠️ Corrida: entre a reivindicação e a gravação um `deal_lost` novo do mesmo
+# lead pode ter trocado o card e zerado as tentativas. Por isso tudo o que o
+# worker faz com a pendência filtra também por `card_id` e `tentativas`
+# reivindicados — só mexe na linha que ele mesmo reivindicou.
+_MESMA_PENDENCIA = "lead_id = $1::uuid AND card_id = $2 AND tentativas = $3"
+
+
+async def _apagar(pend: dict) -> bool:
     async with sessao(role="service_role") as conn:
-        await conn.execute(
-            "DELETE FROM motivos_perda_pendentes WHERE lead_id = $1::uuid", lead_id)
+        r = await conn.execute(
+            f"DELETE FROM motivos_perda_pendentes WHERE {_MESMA_PENDENCIA}",
+            pend["lead_id"], pend["card_id"], pend["tentativas"])
+    return r.endswith(" 1")
 
 
 async def _gravar(pend: dict, motivo: str) -> None:
     async with sessao(role="service_role") as conn:
+        # DELETE primeiro: se a pendência já não é a que reivindicamos (perda
+        # nova), o motivo do card velho não é gravado.
+        r = await conn.execute(
+            f"DELETE FROM motivos_perda_pendentes WHERE {_MESMA_PENDENCIA}",
+            pend["lead_id"], pend["card_id"], pend["tentativas"])
+        if not r.endswith(" 1"):
+            return
         await conn.execute(
             "UPDATE leads SET motivo_perda = $2 WHERE id = $1::uuid",
             pend["lead_id"], motivo)
@@ -102,9 +121,6 @@ async def _gravar(pend: dict, motivo: str) -> None:
             pend["lead_id"], f"Motivo da perda: {motivo}",
             {"card_id": pend["card_id"], "ambiente": pend["ambiente"],
              "motivo": motivo})
-        await conn.execute(
-            "DELETE FROM motivos_perda_pendentes WHERE lead_id = $1::uuid",
-            pend["lead_id"])
 
 
 async def _adiar(pend: dict, agora: datetime, erro: str) -> str:
@@ -114,13 +130,14 @@ async def _adiar(pend: dict, agora: datetime, erro: str) -> str:
     if n >= MAX_TENTATIVAS:
         logger.warning("[motivo-perda] lead %s: desistiu após %s tentativas (%s)",
                        pend["lead_id"], n, erro)
-        await _apagar(pend["lead_id"])
+        await _apagar(pend)
         return "esgotadas"
     async with sessao(role="service_role") as conn:
         await conn.execute(
-            """UPDATE motivos_perda_pendentes SET buscar_em = $2, ultimo_erro = $3
-                WHERE lead_id = $1::uuid""",
-            pend["lead_id"], agora + timedelta(minutes=RECUO_MIN[n - 1]), erro[:400])
+            f"""UPDATE motivos_perda_pendentes SET buscar_em = $4, ultimo_erro = $5
+                 WHERE {_MESMA_PENDENCIA}""",
+            pend["lead_id"], pend["card_id"], n,
+            agora + timedelta(minutes=RECUO_MIN[n - 1]), erro[:400])
     return "adiadas"
 
 
@@ -157,7 +174,7 @@ async def rodar(*, cliente_factory=None, agora: datetime | None = None,
             try:
                 if pend["ambiente"] != cfg.ambiente:
                     # Card de outro GrowthHS: o id não vale neste.
-                    await _apagar(pend["lead_id"])
+                    await _apagar(pend)
                     contagem["descartadas"] += 1
                     continue
                 contagem[await _tratar(pend, cliente, agora)] += 1

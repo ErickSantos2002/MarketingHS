@@ -571,7 +571,7 @@ function CellRenderer({ colKey, lead }: { colKey: string; lead: EnrichedLead }) 
         return <span className="text-xs">{val}</span>;
       }
 
-    case 'status':
+    case 'status': {
       const rotuloStatus = rotuloDoStatus(lead.status, lead.motivo_perda);
       return (
         <div className="flex items-center gap-2 min-w-0">
@@ -584,6 +584,7 @@ function CellRenderer({ colKey, lead }: { colKey: string; lead: EnrichedLead }) 
           </span>
         </div>
       );
+    }
 
     case 'lead_score':
       return (
