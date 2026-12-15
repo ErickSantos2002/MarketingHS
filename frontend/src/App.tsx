@@ -28,6 +28,7 @@ const TemplatePreviewPage = lazy(() => import("./pages/admin/TemplatePreview"));
 const AdminExperiments = lazy(() => import("./pages/admin/Experiments"));
 const AdminExperimentDetail = lazy(() => import("./pages/admin/ExperimentDetail"));
 const AdminExperimentsSetup = lazy(() => import("./pages/admin/ExperimentsSetup"));
+const AdminGoogleAds = lazy(() => import("./pages/admin/GoogleAds"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
@@ -101,6 +102,7 @@ const App = () => (
             <Route path="experiments" element={<Suspense fallback={<PageLoader />}><AdminExperiments /></Suspense>} />
             <Route path="experiments/setup" element={<Suspense fallback={<PageLoader />}><AdminExperimentsSetup /></Suspense>} />
             <Route path="experiments/:id" element={<Suspense fallback={<PageLoader />}><AdminExperimentDetail /></Suspense>} />
+            <Route path="google-ads" element={<Suspense fallback={<PageLoader />}><AdminGoogleAds /></Suspense>} />
           </Route>
 
           {/* Visualizacao de template — aberta em nova aba pelo menu de /templates.

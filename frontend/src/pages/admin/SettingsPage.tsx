@@ -12,6 +12,7 @@ import RoletaReuniaoCard from '@/components/admin/settings/RoletaReuniaoCard';
 import ResendConfigCard from '@/components/admin/settings/ResendConfigCard';
 import AvisoDeLeadCard from '@/components/admin/settings/AvisoDeLeadCard';
 import MetaCard from '@/components/admin/settings/MetaCard';
+import GoogleAdsCard from '@/components/admin/settings/GoogleAdsCard';
 import IACard from '@/components/admin/settings/IACard';
 
 import ApiKeysManagement from '@/components/admin/settings/ApiKeysManagement';
@@ -165,6 +166,9 @@ export default function SettingsPage() {
 
             {/* Meta Card */}
             <MetaCard />
+
+            {/* Google Ads (só leitura) */}
+            <GoogleAdsCard />
 
             {/* IA Card */}
             <IACard />

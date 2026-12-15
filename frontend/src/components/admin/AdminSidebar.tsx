@@ -5,7 +5,7 @@ import logoHs from '@/assets/logo-hs.png';
 import {
   LayoutDashboard, BarChart2, Users, Filter, Send, Layout,
   Upload, Settings, ChevronLeft, ChevronRight, ChevronDown,
-  ChevronRight as ChevronRightSm, X, Zap, LayoutTemplate, FlaskConical,
+  ChevronRight as ChevronRightSm, X, Zap, LayoutTemplate, FlaskConical, Megaphone,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -44,6 +44,7 @@ const MAIN_ITEMS: NavItem[] = [
   { label: 'Automações', path: '/automations', icon: Zap },
   { label: 'Testes A/B', path: '/experiments', icon: FlaskConical },
   { label: 'Páginas', path: '/pages', icon: Layout },
+  { label: 'Google Ads', path: '/google-ads', icon: Megaphone },
 ];
 
 const SYSTEM_ITEMS: NavItem[] = [
