@@ -7,7 +7,27 @@ NÃO foi aplicada em produção; nunca falou com o GrowthHS real.
 
 ## Estado
 
-Em execução.
+Pronta para merge (Tasks 1–3). Revisão por tarefa e revisão final da branch
+feitas; as correções da final estão em `ec8f8cb`.
+
+Portão local (Postgres 5458): pytest **1639 passed, 10 skipped** (7
+`base_real` + 2 da 032 + 1 da 040 sem `MKT_TESTE_ADMIN_URL`); `tsc` 0; node
+149 (148 pass, 1 skip); `guarda:visual` 0 em `StatusBadge.tsx`,
+`statusRotulo.ts`, `ContactsTable.tsx`, `DetailSections.tsx`, `useLeads.tsx`;
+`vite build` ok.
+
+Telas conferidas na pilha local (4 leads semeados — perdido com motivo,
+perdido com motivo longo, reaberto com motivo, perdido sem motivo — e um
+admin descartável só GET; tudo apagado antes do portão), claro/escuro,
+1440/390, lista e ficha. A conferência achou o motivo longo estourando a
+ficha a 390 px (consertado em `ba43b38`: quebra linha).
+
+| Item | Commit |
+|---|---|
+| Task 1 — 041 + pendência no `deal_lost` | `3894a37` |
+| Task 2 — laço do worker | `88532d5`, `ac5ade1` |
+| Task 3 — etiqueta na lista e na ficha | `a5fcb53`, `ba43b38` |
+| Correções da revisão final | `ec8f8cb` |
 
 ## ⚠️ Ordem do deploy
 
