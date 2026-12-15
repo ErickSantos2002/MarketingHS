@@ -33,6 +33,8 @@ de funil, fora da régua (`sort_order` 8 só para ficar por último na lista):
 
 import logging
 
+from app.crm import motivo_perda
+
 logger = logging.getLogger(__name__)
 
 ESTAGIO_POR_EVENTO = {
@@ -115,6 +117,14 @@ async def aplicar_evento(conn, lead: dict, *, event_type: str, title: str,
            VALUES ($1::uuid, $2::uuid, 'growthhs', $3, $4, $5, $6::jsonb)
            RETURNING id""",
         dnia_id, lead_id, event_type, title, description, metadata or {})
+
+    if event_type == "deal_lost":
+        # O GrowthHS grava o motivo DEPOIS do webhook: deixa a pendência (na
+        # mesma transação) para o worker ler o card daqui a ~2 min.
+        card = motivo_perda.card_id_valido((metadata or {}).get("card_id"))
+        ambiente = (metadata or {}).get("ambiente")
+        if card is not None and isinstance(ambiente, str) and ambiente.strip():
+            await motivo_perda.enfileirar(conn, lead_id, card, ambiente.strip())
 
     estagio = ESTAGIO_POR_EVENTO.get(event_type)
     if estagio:
