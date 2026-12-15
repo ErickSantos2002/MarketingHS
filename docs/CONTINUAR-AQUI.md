@@ -1,5 +1,11 @@
 # Continuar aqui
 
+> ## ⏸️ 15/12 (fim do dia) — aguardando o Nicholson liberar os e-mails
+>
+> - Feito hoje: Google Ads só leitura no ar (página Google Ads + importação diária 06:00) e "Como chegou" na ficha. Nenhuma frente aberta.
+> - **Próximo (bloqueio externo):** trocar o provedor de e-mail **para a base** (Resend fica só interno) — espera o Nicholson liberar. Começar por brainstorming: provedor, remetente em `healthsafety.com.br`, separar os dois caminhos.
+> - Em aberto para quando der: perguntas 82–84 (Google Ads) e as duas do `docs/frentes/como-chegou.md`.
+
 > ## ▶️ 15/12 (tarde) — "Como chegou" na ficha do contato
 >
 > - Pedido do Nicholson: ver fácil como o lead chegou. Frente `como-chegou` ✅ mergeada (`dc5dd7b`; portão local **1606 passed, 10 skipped**, `tsc` 0, node 144, build ok). Seção "Como chegou" no lugar de "Origem Atual": frase da origem (anúncio com nome da campanha do Google Ads + palavra, busca, outro site, rede, e-mail, direto), entrada → formulário, caminho até 30 páginas, tempo até converter, aviso "sem trilha" (LP da agência), conversões anteriores e detalhes técnicos recolhidos; gclid só sim/não. `source` foi para "Metadados". Rota `GET /contatos/{id}/como-chegou` (leitura vê). Sem migration.
