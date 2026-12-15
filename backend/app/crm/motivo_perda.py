@@ -163,4 +163,10 @@ async def rodar(*, cliente_factory=None, agora: datetime | None = None,
                 contagem[await _tratar(pend, cliente, agora)] += 1
             except Exception:  # noqa: BLE001 — um lead não derruba a passada
                 logger.exception("[motivo-perda] lead %s quebrou", pend["lead_id"])
+                # Também conta para o teto: senão a reserva vence e a pendência
+                # volta a cada 10 min para sempre (`_adiar` apaga na 6ª).
+                try:
+                    contagem[await _adiar(pend, agora, "defeito interno")] += 1
+                except Exception:  # noqa: BLE001
+                    logger.exception("[motivo-perda] lead %s: não reagendou", pend["lead_id"])
     return contagem

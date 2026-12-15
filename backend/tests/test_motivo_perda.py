@@ -10,12 +10,17 @@ duas vezes no Postgres local (relatório da Task 1). Aqui a semeadura — o úni
 trecho com efeito sobre dado — roda duas vezes e tem de dar o mesmo resultado.
 """
 
+import contextlib
 import pathlib
 import re
+from datetime import datetime, timezone
 
+import httpx
 import pytest
 
-from app.crm import motivo_perda, retorno
+from app.crm import growthhs, motivo_perda, retorno
+from app.crm.growthhs import Config
+from growthhs_falso import GrowthHSFalso, LISTA_DE_ENTRADA
 
 ARQUIVO = (pathlib.Path(__file__).resolve().parent.parent
            / "migrations" / "041_motivo_perda.sql")
@@ -178,16 +183,6 @@ async def test_deal_lost_sem_card_ou_ambiente_nao_enfileira(conexao, meta):
 
 # ── Task 2: o laço que busca o motivo ────────────────────────────────────────
 
-from datetime import datetime, timedelta, timezone  # noqa: E402
-
-import contextlib  # noqa: E402
-
-import httpx  # noqa: E402
-
-from app.crm import growthhs  # noqa: E402
-from app.crm.growthhs import Config  # noqa: E402
-from growthhs_falso import GrowthHSFalso, LISTA_DE_ENTRADA  # noqa: E402
-
 CFG = Config(base_url="https://growthhs.exemplo.invalid", client_id="hsg_mp",
              client_secret="segredo-mp", list_id=LISTA_DE_ENTRADA,
              boards_conferidos=(6,), app_url="https://app.exemplo.invalid",
@@ -320,8 +315,22 @@ async def test_defeito_inesperado_nao_derruba_a_passada(mesma_conexao, monkeypat
     lead_b, _ = await _pendente(c, falso, loss_reason="B", email="def-b-041@exemplo.invalid")
     falso.forcar[("GET", f"/api/v1/cards/{card_a}")] = [ValueError("quebrou")]
     r = await _rodar(falso)
-    assert r["gravados"] >= 1
+    assert r["gravados"] == 1
     assert await c.fetchval("SELECT motivo_perda FROM leads WHERE id = $1::uuid", lead_b) == "B"
+    linha = (await _pendencias(c, lead_a))[0]
+    assert linha["tentativas"] == 1 and linha["ultimo_erro"] == "defeito interno"
+
+
+async def test_defeito_inesperado_tambem_desiste_na_6a(mesma_conexao):
+    c = mesma_conexao
+    await _exigir_041(c)
+    falso = GrowthHSFalso()
+    lead, card = await _pendente(c, falso, loss_reason="A", tentativas=5,
+                                 email="def6-041@exemplo.invalid")
+    falso.forcar[("GET", f"/api/v1/cards/{card}")] = [ValueError("quebrou")]
+    r = await _rodar(falso)
+    assert r["esgotadas"] == 1
+    assert await _pendencias(c, lead) == []
 
 
 async def test_ambiente_inativo_descarta(mesma_conexao):
