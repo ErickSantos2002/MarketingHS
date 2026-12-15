@@ -194,3 +194,27 @@ async def test_laco_ads_sem_tabela_avisa_e_nao_morre(monkeypatch):
     finally:
         worker._parar.clear()
     assert "tabela ads_* (040)" in worker._ausentes
+
+
+async def test_reimportacao_apaga_o_que_o_google_nao_devolve(banco):
+    await importacao.importar(cliente=Falso(), hoje=HOJE)
+    async with db.sessao(role="service_role") as c:
+        # fora da janela de 30 dias (e dentro da de 90): permanece
+        await c.execute(
+            "INSERT INTO ads_termos_diario (data, campaign_id, termo, custo_micros) "
+            "VALUES ($1, '1', 'antigo', 7)", HOJE - timedelta(days=60))
+
+    class SemTermos(Falso):
+        async def consultar(self, gaql):
+            return [] if "search_term_view" in gaql else await super().consultar(gaql)
+
+    await importacao.importar(cliente=SemTermos(), hoje=HOJE)
+    async with db.sessao(role="service_role") as c:
+        termos = [r["termo"] for r in await c.fetch("SELECT termo FROM ads_termos_diario")]
+    assert termos == ["antigo"]
+
+
+async def test_sem_pool_devolve_falhou_sem_gravar(monkeypatch):
+    monkeypatch.setattr(db, "_pool", None)
+    r = await importacao.importar(cliente=Falso(), hoje=HOJE)
+    assert r["status"] == "falhou" and r["erro"] == "banco indisponível"

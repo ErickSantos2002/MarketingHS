@@ -139,7 +139,9 @@ def _termos(linhas: list[dict]) -> list[tuple]:
 
 # ── gravação ─────────────────────────────────────────────────────────────────
 
-async def _gravar(campanhas: dict, custos: list[tuple], termos: list[tuple]) -> None:
+async def _gravar(campanhas: dict, custos: list[tuple], termos: list[tuple],
+                  janela_custos: tuple[date, date],
+                  janela_termos: tuple[date, date]) -> None:
     # Uma transação por tabela: um erro numa não desfaz as outras já gravadas,
     # mas cada tabela é tudo-ou-nada.
     async with sessao(role="service_role") as conn:
@@ -150,6 +152,11 @@ async def _gravar(campanhas: dict, custos: list[tuple], termos: list[tuple]) -> 
                  status = EXCLUDED.status, tipo_canal = EXCLUDED.tipo_canal,
                  atualizado_em = now()""", list(campanhas.values()))
     async with sessao(role="service_role") as conn:
+        # Reescreve a janela de verdade: o que o Google deixou de devolver
+        # some (a busca já terminou, então apagar aqui é seguro).
+        await conn.execute(
+            "DELETE FROM ads_custo_diario WHERE data BETWEEN $1 AND $2",
+            *janela_custos)
         await conn.executemany(
             """INSERT INTO ads_custo_diario (data, campaign_id, custo_micros,
                  cliques, impressoes, conversoes_google)
@@ -159,6 +166,9 @@ async def _gravar(campanhas: dict, custos: list[tuple], termos: list[tuple]) -> 
                  impressoes = EXCLUDED.impressoes,
                  conversoes_google = EXCLUDED.conversoes_google""", custos)
     async with sessao(role="service_role") as conn:
+        await conn.execute(
+            "DELETE FROM ads_termos_diario WHERE data BETWEEN $1 AND $2",
+            *janela_termos)
         await conn.executemany(
             """INSERT INTO ads_termos_diario (data, campaign_id, termo, palavra,
                  custo_micros, cliques, conversoes_google)
@@ -187,7 +197,8 @@ async def importar(*, cliente: ClienteAds | None = None, hoje: date | None = Non
         cliente = ClienteAds(cred)
 
     if database._pool is None:
-        raise RuntimeError("banco indisponível")
+        return {"status": "falhou", "linhas": 0, "de": None, "ate": None,
+                "erro": "banco indisponível"}
     async with database._pool.acquire() as trava:
         if not await trava.fetchval(
                 "SELECT pg_try_advisory_lock(hashtext($1))", CHAVE_TRAVA):
@@ -220,7 +231,8 @@ async def _importar_travado(cliente, hoje: date | None, origem: str) -> dict:
             GAQL_TERMOS.format(de=de_termos.isoformat(), ate=hoje.isoformat()))
         campanhas, custos = _custo_diario(brutas_c)
         termos = _termos(brutas_t)
-        await _gravar(campanhas, custos, termos)
+        await _gravar(campanhas, custos, termos,
+                      (de_camp, hoje), (de_termos, hoje))
         linhas = len(custos) + len(termos)
     except Exception as e:  # noqa: BLE001 — qualquer falha vira registro legível
         erro = _mensagem_erro(e)
