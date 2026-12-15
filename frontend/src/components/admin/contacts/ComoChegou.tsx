@@ -100,7 +100,7 @@ function ResumoDaVisita({ c }: { c: ComoChegouConversao }) {
       </span>,
     );
   }
-  if (c.segundos_ate_converter !== null) {
+  if (c.segundos_ate_converter !== null && c.segundos_ate_converter >= 0) {
     partes.push(<span key="duracao">{formatarDuracao(c.segundos_ate_converter)}</span>);
   }
   partes.push(<span key="quando" className="tabular-nums">{formatarQuando(c.quando)}</span>);

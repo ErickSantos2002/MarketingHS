@@ -28,6 +28,7 @@ Decisões:
   sem esses parâmetros.
 """
 
+import re
 from datetime import datetime
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -35,9 +36,13 @@ from app.captura.canal import (BUSCADORES, FONTES_SOCIAIS, REDES_SOCIAIS, _busca
                                _casa_dominio, _host, canal_do_toque)
 
 TETO_DO_CAMINHO = 30
+TETO_DE_ANTERIORES = 20  # cada anterior custa até 5 queries (trilha + nome)
 UTMS = ("utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content")
 CLIQUE_DO_GOOGLE = frozenset({"gclid", "gbraid", "wbraid"})
 PARAMETROS_DE_CLIQUE = CLIQUE_DO_GOOGLE | {"fbclid"}
+# O nome do parâmetro de clique dentro de um valor ou do fragmento (`#gclid=`,
+# `?r=...%3Fgclid%3D...`) — a revisão final achou os dois escapando.
+_CLIQUE_EMBUTIDO = re.compile(r"(?i)(gclid|gbraid|wbraid|fbclid)(=|%3D)")
 
 DIRETO = ("Acesso direto (digitou o endereço, favorito, ou link sem rastreio — "
           "WhatsApp, e-mail de fora)")
@@ -116,10 +121,15 @@ def frase_da_origem(canal: str | None, *, referrer: str | None, utm_source: str 
             return SEM_ORIGEM
         canal = canal_do_toque(utm_source=utm_source, utm_medium=None, referrer=referrer,
                                gclid=None, fbclid=None, host_da_pagina=None)
+        if canal == "direto" and (utm_campaign or utm_term):
+            # UTM marcada de propósito não é acesso direto (régua de canal.py).
+            canal = "campanha"
 
     if canal == "pago":
-        anunciante = _NOME_ANUNCIANTE.get((utm_source or "").lower(), "Google")
-        frase = f"Anúncio no {anunciante}"
+        # Sem `utm_source` é o gclid sozinho: Google. Fonte desconhecida não
+        # vira "Google" — aparece como veio.
+        anunciante = _NOME_ANUNCIANTE.get((utm_source or "google").lower())
+        frase = f"Anúncio no {anunciante}" if anunciante else f"Anúncio — {utm_source}"
         campanha = _limpo(nome_campanha_ads) or utm_campaign
         if campanha:
             frase += f" — campanha {campanha}"
@@ -158,8 +168,9 @@ def _sem_clique(url: str | None) -> str | None:
     try:
         partes = urlsplit(url)
         query = [(k, v) for k, v in parse_qsl(partes.query, keep_blank_values=True)
-                 if k.lower() not in PARAMETROS_DE_CLIQUE]
-        return urlunsplit(partes._replace(query=urlencode(query)))
+                 if k.lower() not in PARAMETROS_DE_CLIQUE and not _CLIQUE_EMBUTIDO.search(v)]
+        fragmento = "" if _CLIQUE_EMBUTIDO.search(partes.fragment) else partes.fragment
+        return urlunsplit(partes._replace(query=urlencode(query), fragment=fragmento))
     except ValueError:
         return None
 
@@ -285,7 +296,7 @@ async def como_chegou(conn, lead_id: str) -> dict:
         f"SELECT {', '.join(UTMS)} FROM leads WHERE id = $1::uuid", lead_id)
 
     anteriores = []
-    for conv in conversoes[1:]:
+    for conv in conversoes[1:1 + TETO_DE_ANTERIORES]:
         trilha = await _trilha(conn, conv["visitor_id"], conv["converted_at"])
         anteriores.append({
             "quando": _iso(conv["converted_at"]),
@@ -318,7 +329,7 @@ async def como_chegou(conn, lead_id: str) -> dict:
                          "titulo": v["titulo"]} for v in trilha["ultimas"]],
             "paginas_omitidas": max(trilha["total"] - len(trilha["ultimas"]), 0),
             "segundos_ate_converter": segundos,
-            "sem_trilha": not conv["visitor_id"],
+            "sem_trilha": not conv["visitor_id"] or trilha["total"] == 0,
             "tecnico": {
                 "utm_conversao": {u: conv[u] for u in UTMS},
                 "utm_lead": {u: (lead[u] if lead else None) for u in UTMS},

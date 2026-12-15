@@ -488,6 +488,7 @@ export function LeadDetailSheet({ lead, open, onOpenChange, allTags = [], onData
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <InfoCard icon={Calendar} label="Criado em" value={formatDate(lead.created_at)} />
                 {lead.etiqueta && <InfoCard icon={Tag} label="Etiqueta" value={lead.etiqueta} />}
+                {lead.source && <InfoCard icon={Globe} label="Source" value={lead.source} />}
               </div>
             </Section>
           </div>

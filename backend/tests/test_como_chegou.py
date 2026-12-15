@@ -10,7 +10,7 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from app.origem.como_chegou import como_chegou, frase_da_origem
+from app.origem.como_chegou import _sem_clique, como_chegou, frase_da_origem
 
 DIRETO = ("Acesso direto (digitou o endereço, favorito, ou link sem rastreio — "
           "WhatsApp, e-mail de fora)")
@@ -248,3 +248,20 @@ async def test_so_a_mais_recente_e_as_anteriores(conexao):
     assert r["anteriores"] == [{"quando": T0.isoformat(),
                                 "frase": "Anúncio no Google — campanha 111",
                                 "formulario": "f-a"}]
+
+
+# ── Correções da revisão final ───────────────────────────────────────────────
+
+def test_pago_com_fonte_desconhecida_nao_inventa_o_google():
+    assert _frase("pago", utm_source="rdstation", utm_campaign="x") == \
+        "Anúncio — rdstation — campanha x"
+
+
+def test_sem_canal_so_com_campanha_e_campanha_nao_direto():
+    assert _frase(None, utm_campaign="black-friday") == "E-mail/campanha — black-friday"
+
+
+def test_sem_clique_limpa_o_fragmento():
+    assert "SEGREDO" not in _sem_clique("https://a.com/x#gclid=SEGREDO")
+    assert "SEGREDO" not in _sem_clique("https://a.com/x?r=%3Fgclid%3DSEGREDO")
+    assert _sem_clique("https://a.com/x?utm_source=g#topo") == "https://a.com/x?utm_source=g#topo"
