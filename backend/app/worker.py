@@ -51,6 +51,7 @@ AGENDAMENTOS_INTERVALO = 15
 # O aviso de lead a vendas (frente aviso-de-lead, 18/11): nasce 60 s depois da
 # captura, então varrer a cada 15 s basta.
 AVISOS_INTERVALO = 15
+MOTIVOS_PERDA_INTERVALO = 60
 ADS_INTERVALO = 60
 JORNADAS_LOTE = 25
 JORNADAS_LEASE = 300
@@ -596,6 +597,29 @@ async def _laco_avisos() -> None:
             pass
 
 
+async def _laco_motivos_perda() -> None:
+    """O motivo da perda (frente motivo-perda): lê o card no GrowthHS depois do
+    `deal_lost`, que dispara antes de o vendedor gravar o motivo. Laço PRÓPRIO:
+    o GrowthHS lento não atrasa o resto. Só leitura lá."""
+    from app.crm import motivo_perda
+
+    tabela = "tabela motivos_perda_pendentes (041)"
+    while not _parar.is_set():
+        try:
+            resultado = await motivo_perda.rodar()
+            _registrar_presenca(tabela, True)
+            if any(v is not True and v for v in resultado.values()):
+                logger.info("[motivo-perda] fila: %s", resultado)
+        except asyncpg.exceptions.UndefinedTableError:
+            _registrar_presenca(tabela, False, "Aplique a migration 041.")
+        except Exception:  # noqa: BLE001 — este laço não pode morrer
+            logger.exception("falha na passada do motivo da perda")
+        try:
+            await asyncio.wait_for(_parar.wait(), timeout=MOTIVOS_PERDA_INTERVALO)
+        except asyncio.TimeoutError:
+            pass
+
+
 async def _laco_ads() -> None:
     """A importação diária do Google Ads (só leitura), num laço PRÓPRIO: o
     Google lento não atrasa a fila. Roda às 06:00 de Brasília e na subida se a
@@ -666,6 +690,7 @@ async def principal() -> None:
     tarefa_agendamentos = asyncio.create_task(_laco_agendamentos())
     tarefa_avisos = asyncio.create_task(_laco_avisos())
     tarefa_ads = asyncio.create_task(_laco_ads())
+    tarefa_motivos = asyncio.create_task(_laco_motivos_perda())
     proximo_agendador = 0.0
     proximo_jornadas = 0.0
     try:
@@ -719,7 +744,7 @@ async def principal() -> None:
         # sair por outro motivo que não o sinal de parada.
         _parar.set()
         for tarefa in (tarefa_entregas, tarefa_saidas, tarefa_agendamentos,
-                       tarefa_avisos, tarefa_ads):
+                       tarefa_avisos, tarefa_ads, tarefa_motivos):
             try:
                 await asyncio.wait_for(tarefa, timeout=30)
             except asyncio.TimeoutError:

@@ -26,6 +26,7 @@ import { toast } from 'sonner';
 import { excluirContato } from '@/lib/contatos';
 import { ErroApi } from '@/lib/api';
 import { corDoStatus } from './StatusBadge';
+import { rotuloDoStatus } from './statusRotulo';
 import { usePodeEditar } from '@/hooks/useAuth';
 
 interface ContactsTableProps {
@@ -570,16 +571,20 @@ function CellRenderer({ colKey, lead }: { colKey: string; lead: EnrichedLead }) 
         return <span className="text-xs">{val}</span>;
       }
 
-    case 'status':
+    case 'status': {
+      const rotuloStatus = rotuloDoStatus(lead.status, lead.motivo_perda);
       return (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <div
             className="w-[7px] h-[7px] rounded-full flex-shrink-0"
             style={{ backgroundColor: corDoStatus(lead.status) }}
           />
-          <span className="text-xs">{lead.status || 'Lead'}</span>
+          <span className="text-xs truncate max-w-[16rem]" title={rotuloStatus}>
+            {rotuloStatus}
+          </span>
         </div>
       );
+    }
 
     case 'lead_score':
       return (

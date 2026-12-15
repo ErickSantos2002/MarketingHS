@@ -26,7 +26,7 @@ from app.dependencies import Usuario, admin_atual, admin_ou_leitura
 
 router = APIRouter(prefix="/contatos", tags=["contatos-leitura"])
 
-# As 33 colunas que o painel consome. Espelha LEAD_COLUMNS em
+# As 34 colunas que o painel consome. Espelha LEAD_COLUMNS em
 # frontend/src/hooks/useLeads.tsx — as duas listas têm de andar juntas.
 COLUNAS_LEAD = """
     id::text, created_at::text, updated_at::text, tipo, tipo_participante,
@@ -35,7 +35,7 @@ COLUNAS_LEAD = """
     utm_term, utm_content, etiqueta, origem_campanha, presenca,
     interesse_ecossistema, interesse_mtia, interesse_formacao,
     data_interesse::text, last_conversion_date::text, indicacao,
-    dnia_id::text, status, lead_score, deleted_at::text
+    dnia_id::text, status, lead_score, deleted_at::text, motivo_perda
 """
 
 TAMANHO_PAGINA_MAX = 1000

@@ -175,7 +175,7 @@ export function StatusTagsSection({
       {/* Status (read-only) */}
       <div>
         <label className="text-xs text-muted-foreground font-medium mb-1.5 block">Status</label>
-        <StatusBadge status={lead.status} />
+        <StatusBadge status={lead.status} motivo={lead.motivo_perda} />
       </div>
 
       {/* Tags */}
