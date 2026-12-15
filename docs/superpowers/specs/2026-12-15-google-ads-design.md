@@ -63,20 +63,31 @@ MarketingHS.
 
 ## Restrições
 
-- **Acesso:** developer token de uma conta gerenciadora (MCC) + OAuth
-  (client id/secret de um projeto no Google Cloud) + refresh token do usuário
-  do TI, que tem acesso **Padrão** direto na conta (válido até 30/11/2029).
-  O token não é preso a conta: vale com qualquer conta que o usuário do OAuth
-  acesse diretamente, sem `login-customer-id`. A MCC é do TI e **não precisa
-  ser vinculada** à conta da H&S. Nível do token: conferir na hora se o nível
-  inicial já lê conta real; se não, pedir o "Basic" e construir com respostas
-  gravadas enquanto isso.
+- **Acesso:** OAuth (projeto do Google Cloud) + refresh token do usuário do
+  TI, que tem acesso **Padrão** direto na conta (válido até 30/11/2029). Ver
+  "Acesso conseguido" abaixo.
 - **Credencial** só no env da api/worker, declarada em `Settings`; vazia ⇒
   integração desligada, sem erro. O Claude não lê o valor; o Erick grava por
   script.
 - **Navegador só leitura em produção**; escrita no banco por script do Erick.
 - **Fuso:** os dados de data do Ads vêm no fuso da conta; guardar a data
   como veio e o fuso da conta na configuração.
+
+## Acesso conseguido (15/12) — fatos medidos
+
+- **Não há mais developer token:** desde 09/09/2026 o nível de acesso é do
+  projeto do Google Cloud. Projeto `speedy-actor-517813-n8` ("MarketingHS
+  Google Ads", conta do TI), Google Ads API ligada, Explorer pedido; cliente
+  OAuth Desktop "MarketingHS leitura"; app OAuth publicado (refresh token não
+  expira em 7 dias). Credenciais em `~/marketinghs-google-ads.env` (600):
+  `GOOGLE_ADS_CLIENT_ID`, `_CLIENT_SECRET`, `_REFRESH_TOKEN`, `_CUSTOMER_ID`.
+  A MCC 896-362-5886 foi criada antes de saber disso e não é usada.
+- **Primeira leitura real funcionou** (`googleAds:search`, **v26**, sem header
+  `developer-token`, sem `login-customer-id`): 2 campanhas com gasto em
+  08–14/12 somam **R$ 1.040,69** — bate com a tela do Ads.
+- **Casamento confirmado:** o id `23883284143` ("[Search] Branding / Produto")
+  é o `utm_campaign` dos leads da LP. A outra campanha ativa é
+  `20577789788` ("[RP] [Leão] - Phoebus").
 
 ## Abordagens consideradas
 
@@ -121,13 +132,8 @@ MarketingHS.
 
 ## O que o Erick precisa fazer
 
-1. **Criar a MCC** na conta Google do TI (Claude prepara no navegador; o
-   Erick aceita os termos). Não vincular à conta da H&S.
-2. MCC → Admin → **Central de API**: pedir o developer token (uso: "leitura
-   de relatórios de uma conta própria para painel interno"). Erick copia o
-   token para o arquivo de segredos — o Claude não lê.
-3. **Google Cloud:** projeto com a Google Ads API ligada + cliente OAuth
-   (Desktop); o Claude monta o script que gera o refresh token.
+Nada — acesso pronto em 15/12. Em produção, gravar as 4 chaves no env da
+api e do worker por script (padrão da casa).
 
 ## Testes
 
