@@ -572,17 +572,15 @@ function CellRenderer({ colKey, lead }: { colKey: string; lead: EnrichedLead }) 
       }
 
     case 'status':
+      const rotuloStatus = rotuloDoStatus(lead.status, lead.motivo_perda);
       return (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <div
             className="w-[7px] h-[7px] rounded-full flex-shrink-0"
             style={{ backgroundColor: corDoStatus(lead.status) }}
           />
-          <span
-            className="text-xs truncate max-w-[16rem]"
-            title={rotuloDoStatus(lead.status, lead.motivo_perda)}
-          >
-            {rotuloDoStatus(lead.status, lead.motivo_perda)}
+          <span className="text-xs truncate max-w-[16rem]" title={rotuloStatus}>
+            {rotuloStatus}
           </span>
         </div>
       );

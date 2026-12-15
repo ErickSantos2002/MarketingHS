@@ -43,7 +43,9 @@ export function StatusBadge({ status, motivo }: { status: string | null; motivo?
   return (
     <Badge
       variant="outline"
-      className="text-xs font-medium whitespace-nowrap text-conteudo-heading"
+      className={`text-xs font-medium text-conteudo-heading ${
+        rotulo !== s ? 'whitespace-normal break-words text-left max-w-full' : 'whitespace-nowrap'
+      }`}
       style={estiloDeCorDeDado(color)}
       title={rotulo !== s ? rotulo : undefined}
     >
