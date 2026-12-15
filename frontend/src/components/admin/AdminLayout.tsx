@@ -30,6 +30,7 @@ const TITULOS_ROTA: { padrao: RegExp; titulo: string }[] = [
   { padrao: /^\/experiments\/setup$/, titulo: 'Configurar teste A/B' },
   { padrao: /^\/experiments\/[^/]+$/, titulo: 'Teste A/B' },
   { padrao: /^\/experiments(\/.*)?$/, titulo: 'Testes A/B' },
+  { padrao: /^\/google-ads(\/.*)?$/, titulo: 'Google Ads' },
 ];
 
 // Rota sem entrada acima não pode nascer com <h1> vazio: cai no nome do
@@ -72,7 +73,7 @@ function AdminLayoutInner() {
   // Rotas que não filtram leads: Contatos tem o próprio painel unificado;
   // Templates edita conteúdo de email; Segmentos e Campanhas definem a
   // própria audiência (regras do segmento), não a do dashboard.
-  const HIDE_GLOBAL_FILTERS = ['/contacts', '/templates', '/segments', '/campaigns', '/settings', '/automations', '/experiments', '/pages'];
+  const HIDE_GLOBAL_FILTERS = ['/contacts', '/templates', '/segments', '/campaigns', '/settings', '/automations', '/experiments', '/pages', '/google-ads'];
   const hideGlobalFilters = HIDE_GLOBAL_FILTERS.some((p) => location.pathname.startsWith(p));
 
   const titulo = tituloDaRota(location.pathname);

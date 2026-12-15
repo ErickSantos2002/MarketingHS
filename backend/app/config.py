@@ -85,6 +85,16 @@ class Settings(BaseSettings):
     # respondendo `400 "não está configurada"`.
     ANTHROPIC_API_KEY: str = ""
 
+    # Google Ads (somente leitura: custo e termos de busca). Como as do Meta e
+    # da IA: o valor de verdade pode morar em `integration_secrets` (lido por
+    # `integracoes.ler_segredo`, que cai para o ambiente); declarar aqui é o que
+    # impede o pydantic-settings de derrubar o boot se alguma estiver no .env.
+    # Qualquer uma vazia desliga a integração, sem erro.
+    GOOGLE_ADS_CLIENT_ID: str = ""
+    GOOGLE_ADS_CLIENT_SECRET: str = ""
+    GOOGLE_ADS_REFRESH_TOKEN: str = ""
+    GOOGLE_ADS_CUSTOMER_ID: str = ""
+
     # O motor de fila. Visibilidade é por quanto tempo uma mensagem reivindicada
     # fica escondida dos outros workers; se o envio demorar mais que isso, outro
     # worker a pega — e o índice único de campaign_sends é o que impede o e-mail

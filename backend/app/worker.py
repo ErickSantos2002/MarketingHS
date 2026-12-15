@@ -51,6 +51,7 @@ AGENDAMENTOS_INTERVALO = 15
 # O aviso de lead a vendas (frente aviso-de-lead, 18/11): nasce 60 s depois da
 # captura, então varrer a cada 15 s basta.
 AVISOS_INTERVALO = 15
+ADS_INTERVALO = 60
 JORNADAS_LOTE = 25
 JORNADAS_LEASE = 300
 EVENTOS_LOTE = 50
@@ -595,6 +596,42 @@ async def _laco_avisos() -> None:
             pass
 
 
+async def _laco_ads() -> None:
+    """A importação diária do Google Ads (só leitura), num laço PRÓPRIO: o
+    Google lento não atrasa a fila. Roda às 06:00 de Brasília e na subida se a
+    última `ok` tem mais de 24 h (ver `importacao.deve_importar`). Falha e
+    credencial ausente não derrubam o laço; avisa na mudança, não a cada passada."""
+    from app.ads import importacao
+
+    tabela = "tabela ads_* (040)"
+    ultima_tentativa = None
+    while not _parar.is_set():
+        try:
+            agora = datetime.now(timezone.utc)
+            ultima_ok = await importacao.ultima_ok_fim()
+            _registrar_presenca(tabela, True)
+            if importacao.deve_importar(agora, ultima_ok, ultima_tentativa):
+                # Marca ANTES: exceção que escape de importar() não pode
+                # virar consulta ao Google a cada passada.
+                ultima_tentativa = agora
+                r = await importacao.importar()
+                _registrar_presenca(
+                    "GOOGLE_ADS_* (Google Ads)", r["status"] != "desligado",
+                    "O painel de custo do Google Ads espera as quatro chaves.")
+                if r["status"] in ("ok", "desligado"):
+                    ultima_tentativa = None
+                if r["status"] != "desligado":
+                    logger.info("[ads] importação: %s", r)
+        except asyncpg.exceptions.UndefinedTableError:
+            _registrar_presenca(tabela, False, "Aplique a migration 040.")
+        except Exception:  # noqa: BLE001 — este laço não pode morrer
+            logger.exception("falha na passada da importação do Google Ads")
+        try:
+            await asyncio.wait_for(_parar.wait(), timeout=ADS_INTERVALO)
+        except asyncio.TimeoutError:
+            pass
+
+
 async def _laco_saidas() -> None:
     """A caixa de saída das jornadas (aviso por e-mail e webhook, prova do
     RD), num laço PRÓPRIO pelo mesmo motivo do `_laco_entregas`: um webhook
@@ -628,6 +665,7 @@ async def principal() -> None:
     tarefa_saidas = asyncio.create_task(_laco_saidas())
     tarefa_agendamentos = asyncio.create_task(_laco_agendamentos())
     tarefa_avisos = asyncio.create_task(_laco_avisos())
+    tarefa_ads = asyncio.create_task(_laco_ads())
     proximo_agendador = 0.0
     proximo_jornadas = 0.0
     try:
@@ -681,7 +719,7 @@ async def principal() -> None:
         # sair por outro motivo que não o sinal de parada.
         _parar.set()
         for tarefa in (tarefa_entregas, tarefa_saidas, tarefa_agendamentos,
-                       tarefa_avisos):
+                       tarefa_avisos, tarefa_ads):
             try:
                 await asyncio.wait_for(tarefa, timeout=30)
             except asyncio.TimeoutError:
