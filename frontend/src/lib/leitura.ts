@@ -59,6 +59,45 @@ export interface Consentimento {
 export const listarConsentimentos = (leadId: string) =>
   api.get<Consentimento[]>(`/contatos/${encodeURIComponent(leadId)}/consentimentos`);
 
+/** "Como chegou" — espelha `backend/app/origem/como_chegou.py`. A `frase` é
+ *  texto simples, montado no servidor. Valor de gclid nunca vem: só
+ *  `tecnico.tinha_gclid`. */
+export interface UtmsComoChegou {
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  utm_term: string | null;
+  utm_content: string | null;
+}
+
+export interface ComoChegouConversao {
+  quando: string | null;
+  frase: string;
+  canal: string | null;
+  formulario: string | null;
+  pagina_conversao: string | null;
+  entrada: { url: string | null; quando: string | null } | null;
+  caminho: { quando: string | null; path: string; titulo: string | null }[];
+  paginas_omitidas: number;
+  segundos_ate_converter: number | null;
+  sem_trilha: boolean;
+  tecnico: {
+    utm_conversao: UtmsComoChegou;
+    utm_lead: UtmsComoChegou;
+    referrer: string | null;
+    tinha_gclid: boolean;
+    form_id: string | null;
+  };
+}
+
+export interface ComoChegouResposta {
+  conversao: ComoChegouConversao | null;
+  anteriores: { quando: string | null; frase: string; formulario: string | null }[];
+}
+
+export const comoChegou = (leadId: string) =>
+  api.get<ComoChegouResposta>(`/contatos/${encodeURIComponent(leadId)}/como-chegou`);
+
 /** Os campos personalizados (`leads.campos_extras`) vêm só na ficha inteira. */
 export const camposExtrasDoContato = (leadId: string) =>
   lerFicha<{ campos_extras?: Record<string, unknown> | null }>(leadId)
